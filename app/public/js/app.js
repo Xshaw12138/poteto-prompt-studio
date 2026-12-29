@@ -26,7 +26,8 @@ const OUT_PRESET_VALUES = new Set(['0', '4', '8', '16', '32', '64']);
 export const state = {
   kb: null,
   presets: [],
-  version: '1.0.0',
+  version: '1.1.0',
+  authRequired: false,
   activeView: 'workbench',
   settings: loadSettings(),
   history: loadHistory(),
@@ -1046,7 +1047,7 @@ function initAppMenu() {
   };
 
   const renderMenu = () => {
-    const versionLabel = info?.version || state.version || '1.0.0';
+    const versionLabel = info?.version || state.version || '1.1.0';
     const desktopSection = isDesktop && info
       ? (() => {
           const lanUrls = Array.isArray(info.lanUrls) ? info.lanUrls : [];
@@ -1139,6 +1140,12 @@ function initAppMenu() {
       <button type="button" class="dm-item" role="menuitem" data-dm-ext="${ISSUES_URL}">${escapeHtml(t('menu.reportIssue'))}</button>
       ${isDesktop ? '' : `<button type="button" class="dm-item" role="menuitem" data-dm-ext="${RELEASES_LATEST_URL}">${escapeHtml(t('menu.downloadDesktop'))}</button>`}
       ${
+        state.authRequired && !isDesktop
+          ? `<div class="dm-sep" role="separator"></div>
+             <button type="button" class="dm-item dm-item-danger" role="menuitem" id="dm-auth-logout">${escapeHtml(t('menu.logout'))}</button>`
+          : ''
+      }
+      ${
         isDesktop
           ? `<div class="dm-sep" role="separator"></div>
              <button type="button" class="dm-item dm-item-danger" role="menuitem" data-dm-win="quit">
@@ -1185,6 +1192,14 @@ function initAppMenu() {
     document.getElementById('dm-open-release')?.addEventListener('click', () => {
       openExternalUrl(updateState?.releaseUrl || RELEASES_LATEST_URL);
       closeMenu();
+    });
+
+    document.getElementById('dm-auth-logout')?.addEventListener('click', async () => {
+      closeMenu();
+      await fetch('/api/auth/logout', { method: 'POST' }).catch(() => null);
+      state.kb = null;
+      showToast(t('menu.loggedOut'));
+      openAuthModal();
     });
 
     for (const el of popover.querySelectorAll('[data-dm-ext]')) {
@@ -1295,12 +1310,134 @@ function initAppMenu() {
   });
 }
 
+let authBound = false;
+
+function openAuthModal(errorMsg = '') {
+  const modal = document.getElementById('auth-modal');
+  const input = document.getElementById('auth-password-input');
+  const errEl = document.getElementById('auth-error');
+  if (!modal) return;
+  modal.classList.remove('hidden');
+  if (errEl) {
+    if (errorMsg) {
+      errEl.textContent = errorMsg;
+      errEl.classList.remove('hidden');
+    } else {
+      errEl.textContent = '';
+      errEl.classList.add('hidden');
+    }
+  }
+  if (input) {
+    input.value = '';
+    setTimeout(() => input.focus(), 30);
+  }
+}
+
+function closeAuthModal() {
+  document.getElementById('auth-modal')?.classList.add('hidden');
+}
+
+function bindAuthForm() {
+  if (authBound) return;
+  authBound = true;
+  const form = document.getElementById('auth-form');
+  const input = document.getElementById('auth-password-input');
+  const errEl = document.getElementById('auth-error');
+  const submitBtn = document.getElementById('btn-auth-submit');
+  if (!form) return;
+
+  form.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const password = String(input?.value || '');
+    if (!password) {
+      if (errEl) {
+        errEl.textContent = t('auth.empty');
+        errEl.classList.remove('hidden');
+      }
+      input?.focus();
+      return;
+    }
+    if (submitBtn) {
+      submitBtn.disabled = true;
+      submitBtn.textContent = t('auth.submitting');
+    }
+    try {
+      const res = await fetch('/api/auth/login', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ password }),
+      });
+      const data = await res.json().catch(() => null);
+      if (!res.ok || !data?.ok) {
+        if (errEl) {
+          errEl.textContent = t('auth.invalid');
+          errEl.classList.remove('hidden');
+        }
+        input?.select();
+        return;
+      }
+      closeAuthModal();
+      showToast(t('auth.unlocked'));
+      await loadWorkspaceData();
+    } catch (err) {
+      if (errEl) {
+        errEl.textContent = String(err?.message || t('auth.invalid'));
+        errEl.classList.remove('hidden');
+      }
+    } finally {
+      if (submitBtn) {
+        submitBtn.disabled = false;
+        submitBtn.textContent = t('auth.submit');
+      }
+    }
+  });
+}
+
+async function loadWorkspaceData() {
+  try {
+    const [kbRes, healthRes, presetsRes] = await Promise.all([
+      fetch('/api/knowledge'),
+      fetch('/api/health').catch(() => null),
+      fetch('/api/presets').catch(() => null),
+    ]);
+    if (kbRes.status === 401) {
+      state.authRequired = true;
+      openAuthModal();
+      return;
+    }
+    if (!kbRes.ok) throw new Error(`HTTP ${kbRes.status}`);
+    const data = await kbRes.json();
+    state.kb = data;
+    if (healthRes && healthRes.ok) {
+      const h = await healthRes.json().catch(() => null);
+      if (h?.version) state.version = h.version;
+      if (typeof h?.authRequired === 'boolean') state.authRequired = h.authRequired;
+    }
+    if (presetsRes && presetsRes.ok) {
+      const pr = await presetsRes.json().catch(() => null);
+      if (pr?.ok && Array.isArray(pr.presets)) state.presets = pr.presets;
+    }
+    document.getElementById('nav-patterns-count').textContent = String(data.patterns.length);
+    document.getElementById('nav-vocab-count').textContent = String(data.vocabulary.length);
+    positionNavGlider(false);
+  } catch (err) {
+    document.getElementById('view-workbench').innerHTML = `<div class="error-box">${escapeHtml(err.message)}</div>`;
+    return;
+  }
+
+  renderWorkbench(ctx);
+  renderPatternsView(ctx);
+  renderLexiconView(ctx);
+  renderLinterHistoryView(ctx);
+}
+
 async function bootstrap() {
   initTheme();
   initLanguageToggle();
   initAppMenu();
   initEngineQuickSwitcher();
   initSettingsModal();
+  bindAuthForm();
   updateEnginePill();
 
   for (const btn of document.querySelectorAll('.nav-tab')) {
@@ -1346,34 +1483,22 @@ async function bootstrap() {
   }
 
   try {
-    const [kbRes, healthRes, presetsRes] = await Promise.all([
-      fetch('/api/knowledge'),
-      fetch('/api/health').catch(() => null),
-      fetch('/api/presets').catch(() => null),
-    ]);
-    if (!kbRes.ok) throw new Error(`HTTP ${kbRes.status}`);
-    const data = await kbRes.json();
-    state.kb = data;
-    if (healthRes && healthRes.ok) {
-      const h = await healthRes.json().catch(() => null);
-      if (h?.version) state.version = h.version;
+    const authRes = await fetch('/api/auth/status');
+    if (authRes.ok) {
+      const auth = await authRes.json().catch(() => null);
+      if (auth?.ok) {
+        state.authRequired = Boolean(auth.authRequired);
+        if (auth.authRequired && !auth.authenticated) {
+          openAuthModal();
+          return;
+        }
+      }
     }
-    if (presetsRes && presetsRes.ok) {
-      const pr = await presetsRes.json().catch(() => null);
-      if (pr?.ok && Array.isArray(pr.presets)) state.presets = pr.presets;
-    }
-    document.getElementById('nav-patterns-count').textContent = String(data.patterns.length);
-    document.getElementById('nav-vocab-count').textContent = String(data.vocabulary.length);
-    positionNavGlider(false);
-  } catch (err) {
-    document.getElementById('view-workbench').innerHTML = `<div class="error-box">${escapeHtml(err.message)}</div>`;
-    return;
+  } catch {
+    // Fall through to workspace load so real error displays if server is unreachable
   }
 
-  renderWorkbench(ctx);
-  renderPatternsView(ctx);
-  renderLexiconView(ctx);
-  renderLinterHistoryView(ctx);
+  await loadWorkspaceData();
 
   if (window.potetoDesktop && typeof window.potetoDesktop.onClipboardCheck === 'function') {
     window.potetoDesktop.onClipboardCheck((payload) => {

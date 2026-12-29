@@ -5,7 +5,8 @@ import { fileURLToPath } from 'node:url';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ASSETS_DIR = path.resolve(__dirname, '../assets');
-const SIZE = 256;
+const PNG_SIZE = 512;
+const ICO_SIZE = 256;
 
 function crc32(buf) {
   let c = 0xffffffff;
@@ -129,8 +130,8 @@ function pngToIco(pngBuf, size) {
 }
 
 fs.mkdirSync(ASSETS_DIR, { recursive: true });
-const png = renderBrandIcon(SIZE);
-const ico = pngToIco(png, SIZE);
+const png = renderBrandIcon(PNG_SIZE);
+const ico = pngToIco(renderBrandIcon(ICO_SIZE), ICO_SIZE);
 fs.writeFileSync(path.join(ASSETS_DIR, 'icon.png'), png);
 fs.writeFileSync(path.join(ASSETS_DIR, 'icon.ico'), ico);
-console.log(`Generated icon.png (${png.length} bytes) and icon.ico (${ico.length} bytes)`);
+console.log(`Generated icon.png (${PNG_SIZE}x${PNG_SIZE}, ${png.length} bytes) and icon.ico (${ICO_SIZE}x${ICO_SIZE}, ${ico.length} bytes)`);

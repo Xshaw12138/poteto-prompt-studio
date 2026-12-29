@@ -105,10 +105,10 @@ Poteto Prompt Studio 是一款本地优先的提示词工程工作台，同时�
 
 目标电脑不需要安装 Node.js 或任何构建环境。
 
-1. 前往 [Releases 最新版本](https://github.com/Xshaw12138/poteto-prompt-studio/releases/latest) 下载 `Poteto-Prompt-Studio-1.0.0-portable.exe`。
+1. 前往 [Releases 最新版本](https://github.com/Xshaw12138/poteto-prompt-studio/releases/latest) 下载 `Poteto-Prompt-Studio-1.1.0-portable.exe`。
 2. *(可选)* 使用附件中的 `SHA256SUMS.txt` 校验文件完整性：
    ```powershell
-   Get-FileHash .\Poteto-Prompt-Studio-1.0.0-portable.exe -Algorithm SHA256
+   Get-FileHash .\Poteto-Prompt-Studio-1.1.0-portable.exe -Algorithm SHA256
    ```
 3. 双击即可运行。
    - **SmartScreen 提示说明：** 开源便携版未购买商业代码签名，首次运行可能弹出 Windows SmartScreen 拦截框。确认 SHA256 与 Release 页面一致后，点击「更多信息」再点击「仍要运行」。
@@ -134,8 +134,28 @@ npm start
 - `HOST`：监听地址（默认 `0.0.0.0` 开启局域网访问；设 `HOST=127.0.0.1` 仅限本机访问）。
 - `PORT`：监听端口（默认 `3456`）。
 - `POTETO_LAN_READONLY_KB=1`：禁止局域网访客修改主机自定义知识库（设为 `1` 或 `true` 启用只读保护）。
+- `ACCESS_PASSWORD`：可选访问密码，启用后保护 Web 界面与所有 `/api/*` 接口（支持登录 Cookie 与 `Authorization: Bearer <password>`）；不设置则保持免密直连。
 
-### 方式三：从源码构建桌面版
+### 方式三：Docker 部署（支持可选 `ACCESS_PASSWORD`）
+
+```bash
+docker compose up -d --build
+
+# 启用密码保护：
+ACCESS_PASSWORD=your-strong-password docker compose up -d --build
+```
+
+### 方式四：Chrome / Edge 浏览器扩展（MV3）
+
+1. 前往 [Releases 最新版本](https://github.com/Xshaw12138/poteto-prompt-studio/releases/latest) 下载并解压 `Poteto-Prompt-Studio-1.1.0-chrome-edge-extension.zip`（或直接使用仓库内的 `extension/` 目录）。
+2. 打开 `chrome://extensions` 或 `edge://extensions`，开启「开发者模式」，点击「加载已解压的扩展程序」并选择该目录。
+3. 在 ChatGPT、Claude、Gemini、AI Studio、DeepSeek、Kimi、Qwen 输入框旁点击 `✦ Poteto` 按钮（或按 `Alt+Shift+U`），纯离线一键升级并支持 10 秒内撤销，也可按需桥接本地服务。
+
+### 方式五：Agent Skill 技能包（`SKILL.md`）
+
+将 `skills/poteto-prompt-studio/` 复制到 Cursor、Claude Code、Windsurf、Codex 或 Antigravity 的 skills 目录即可直接复用 16 症状诊断、14 算子、三条护栏与去 AI 味规范。
+
+### 方式六：从源码构建桌面版
 
 ```bash
 cd desktop

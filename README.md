@@ -101,10 +101,10 @@ Go deeper, not bigger: name what a top expert would do that I missed, start from
 
 No Node.js or build tools required.
 
-1. Download `Poteto-Prompt-Studio-1.0.0-portable.exe` from the [Latest Release](https://github.com/Xshaw12138/poteto-prompt-studio/releases/latest).
+1. Download `Poteto-Prompt-Studio-1.1.0-portable.exe` from the [Latest Release](https://github.com/Xshaw12138/poteto-prompt-studio/releases/latest).
 2. *(Optional)* Verify the download against `SHA256SUMS.txt` attached to the release:
    ```powershell
-   Get-FileHash .\Poteto-Prompt-Studio-1.0.0-portable.exe -Algorithm SHA256
+   Get-FileHash .\Poteto-Prompt-Studio-1.1.0-portable.exe -Algorithm SHA256
    ```
 3. Double-click the `.exe` to launch.
    - **Windows SmartScreen note:** Because this is an unsigned open-source binary, Windows may display a SmartScreen warning on first launch. Click **More info** then **Run anyway** if the SHA256 checksum matches the release page.
@@ -130,8 +130,28 @@ Open `http://127.0.0.1:3456` in your browser.
 - `HOST`: bind address (default `0.0.0.0` for LAN sharing; set `HOST=127.0.0.1` for localhost-only).
 - `PORT`: server port (default `3456`).
 - `POTETO_LAN_READONLY_KB=1`: block remote LAN clients from modifying your custom knowledge base (`1` or `true` enables read-only mode for non-local clients).
+- `ACCESS_PASSWORD`: optional shared password protecting the Web UI and all `/api/*` routes (supports session cookies and `Authorization: Bearer <password>`). Leave unset for zero-auth local use.
 
-### Option 3: Build the Desktop App from Source
+### Option 3: Docker Deployment (Optional `ACCESS_PASSWORD`)
+
+```bash
+docker compose up -d --build
+
+# Or with password protection enabled:
+ACCESS_PASSWORD=your-strong-password docker compose up -d --build
+```
+
+### Option 4: Chrome / Edge Browser Extension (MV3)
+
+1. Download and unzip `Poteto-Prompt-Studio-1.1.0-chrome-edge-extension.zip` from the [Latest Release](https://github.com/Xshaw12138/poteto-prompt-studio/releases/latest) (or use the `extension/` folder in this repo directly).
+2. Open `chrome://extensions` or `edge://extensions`, enable **Developer mode**, click **Load unpacked**, and select the folder.
+3. Click the floating `✦ Poteto` pill (or press `Alt+Shift+U`) on ChatGPT, Claude, Gemini, AI Studio, DeepSeek, Kimi, or Qwen. Runs 100% offline with one-click Undo, and optionally bridges to your local server.
+
+### Option 5: Agent Skill (`SKILL.md`)
+
+Copy `skills/poteto-prompt-studio/` into your project or global skills directory for Cursor, Claude Code, Windsurf, Codex, or Antigravity to apply the 16-symptom diagnosis, 14 operators, mandatory guardrails, and Anti-Slop rules directly in agent workflows.
+
+### Option 6: Build the Desktop App from Source
 
 ```bash
 cd desktop

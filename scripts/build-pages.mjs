@@ -275,6 +275,10 @@ async function bootDemo() {
       }
     }
 
+    if (method === 'GET' && pathname === '/api/auth/status') {
+      return jsonResponse({ ok: true, authRequired: false, authenticated: true });
+    }
+
     if (method === 'GET' && pathname === '/api/health') {
       const kb = buildKnowledgeView(bundle);
       return jsonResponse({

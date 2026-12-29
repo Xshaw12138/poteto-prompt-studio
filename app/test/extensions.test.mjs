@@ -97,8 +97,9 @@ test('GET /api/presets returns 3 preset packs that merge cleanly into /api/custo
 });
 
 test('CLI supports --version, upgrade --json, piped stdin, and lint --clean/--fail-on-error', async () => {
+  const expectedVersion = JSON.parse(fs.readFileSync(path.join(APP_ROOT, 'package.json'), 'utf8')).version;
   const versionOut = execFileSync(process.execPath, [CLI_PATH, '--version'], { encoding: 'utf8' }).trim();
-  assert.equal(versionOut, '1.0.0');
+  assert.equal(versionOut, expectedVersion);
 
   const upgJson = execFileSync(process.execPath, [CLI_PATH, 'upgrade', '--lang', 'en', '--json', 'Make this dashboard feel smoother'], {
     encoding: 'utf8',

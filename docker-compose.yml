@@ -1,0 +1,16 @@
+services:
+  poteto-prompt-studio:
+    build: .
+    container_name: poteto-prompt-studio
+    ports:
+      - "3456:3456"
+    environment:
+      HOST: "0.0.0.0"
+      PORT: "3456"
+      POTETO_USER_KB_PATH: "/workspace/app/data/user-kb.json"
+      POTETO_LAN_READONLY_KB: "0"
+      # Optional: set ACCESS_PASSWORD to require login on Web UI & /api/*
+      ACCESS_PASSWORD: "${ACCESS_PASSWORD:-}"
+    volumes:
+      - ./app/data:/workspace/app/data
+    restart: unless-stopped

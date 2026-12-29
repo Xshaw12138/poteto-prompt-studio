@@ -1,6 +1,6 @@
 {
   "name": "poteto-prompt-studio-desktop",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "private": true,
   "productName": "Poteto Prompt Studio",
   "description": "Poteto Prompt Studio desktop app powered by Electron.",

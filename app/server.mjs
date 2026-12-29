@@ -154,9 +154,63 @@ function serveStatic(reqPath, res) {
   res.end(fs.readFileSync(resolved));
 }
 
+const AUTH_COOKIE_NAME = 'poteto_auth';
+const AUTH_COOKIE_MAX_AGE = 60 * 60 * 24 * 7;
+
+function sha256Buf(value) {
+  return crypto.createHash('sha256').update(String(value ?? ''), 'utf8').digest();
+}
+
+function safeEqualPassword(input, expected) {
+  const a = sha256Buf(input);
+  const b = sha256Buf(expected);
+  return crypto.timingSafeEqual(a, b);
+}
+
+function makeSessionToken(password, authSecret) {
+  const pwHash = sha256Buf(password).toString('hex');
+  return crypto.createHmac('sha256', authSecret).update(`poteto-session:${pwHash}`).digest('hex');
+}
+
+function parseCookies(header) {
+  const out = {};
+  if (!header) return out;
+  for (const part of String(header).split(';')) {
+    const idx = part.indexOf('=');
+    if (idx === -1) continue;
+    const key = part.slice(0, idx).trim();
+    const val = part.slice(idx + 1).trim();
+    if (!key) continue;
+    try {
+      out[key] = decodeURIComponent(val);
+    } catch {
+      out[key] = val;
+    }
+  }
+  return out;
+}
+
+function isRequestAuthenticated(req, accessPassword, authSecret) {
+  if (!accessPassword) return true;
+  const authHeader = String(req.headers?.authorization || '');
+  if (/^Bearer\s+/i.test(authHeader)) {
+    const bearer = authHeader.replace(/^Bearer\s+/i, '').trim();
+    if (bearer && safeEqualPassword(bearer, accessPassword)) return true;
+  }
+  const cookies = parseCookies(req.headers?.cookie);
+  const cookieToken = cookies[AUTH_COOKIE_NAME];
+  if (cookieToken) {
+    const expected = makeSessionToken(accessPassword, authSecret);
+    if (safeEqualPassword(cookieToken, expected)) return true;
+  }
+  return false;
+}
+
 export function createAppServer({
   getBindHost = () => HOST,
   getLanReadOnlyKb = () => process.env.POTETO_LAN_READONLY_KB === '1' || process.env.POTETO_LAN_READONLY_KB === 'true',
+  getAccessPassword = () => String(process.env.ACCESS_PASSWORD || ''),
+  authSecret = crypto.randomBytes(32),
   instanceId = crypto.randomBytes(6).toString('hex'),
 } = {}) {
   return http.createServer(async (req, res) => {
@@ -165,15 +219,63 @@ export function createAppServer({
     const isLocal = isLoopbackRequest(req);
     const lanReadOnlyKb = Boolean(getLanReadOnlyKb());
     const clientAccess = { isLocal, lanReadOnlyKb, canEditCustomKb: isLocal || !lanReadOnlyKb };
+    const accessPassword = String(getAccessPassword() || '');
+    const authRequired = Boolean(accessPassword);
+    const authenticated = isRequestAuthenticated(req, accessPassword, authSecret);
 
     try {
+      if (req.method === 'GET' && pathname === '/api/auth/status') {
+        sendJson(res, 200, { ok: true, authRequired, authenticated });
+        return;
+      }
+
+      if (req.method === 'POST' && pathname === '/api/auth/login') {
+        if (!authRequired) {
+          sendJson(res, 200, { ok: true, authRequired: false, authenticated: true });
+          return;
+        }
+        const body = await readJsonBody(req);
+        const password = String(body.password || '');
+        if (!password || !safeEqualPassword(password, accessPassword)) {
+          sendJson(res, 401, { ok: false, error: '访问密码错误 / Invalid access password', authRequired: true });
+          return;
+        }
+        const token = makeSessionToken(accessPassword, authSecret);
+        res.setHeader(
+          'Set-Cookie',
+          `${AUTH_COOKIE_NAME}=${encodeURIComponent(token)}; HttpOnly; SameSite=Lax; Path=/; Max-Age=${AUTH_COOKIE_MAX_AGE}`
+        );
+        sendJson(res, 200, { ok: true, authRequired: true, authenticated: true });
+        return;
+      }
+
+      if (req.method === 'POST' && pathname === '/api/auth/logout') {
+        res.setHeader(
+          'Set-Cookie',
+          `${AUTH_COOKIE_NAME}=; HttpOnly; SameSite=Lax; Path=/; Max-Age=0`
+        );
+        sendJson(res, 200, { ok: true, authRequired, authenticated: false });
+        return;
+      }
+
       if (req.method === 'GET' && pathname === '/api/health') {
+        if (authRequired && !authenticated) {
+          sendJson(res, 200, {
+            ok: true,
+            version: APP_VERSION,
+            authRequired: true,
+            authenticated: false,
+          });
+          return;
+        }
         const kb = loadKnowledge();
         const port = req.socket?.localPort || BASE_PORT;
         sendJson(res, 200, {
           ok: true,
           version: APP_VERSION,
           instanceId,
+          authRequired,
+          authenticated: true,
           bindHost: getBindHost(),
           lanUrls: getLanUrls(port),
           clientAccess,
@@ -185,6 +287,11 @@ export function createAppServer({
           },
           knowledgeStats: kb.stats,
         });
+        return;
+      }
+
+      if (authRequired && !authenticated && pathname.startsWith('/api/')) {
+        sendJson(res, 401, { ok: false, error: 'Authentication required', authRequired: true });
         return;
       }
 
@@ -543,6 +650,9 @@ if (isMain) {
         for (const l of others) console.log(`  Virtual: ${l.url}  (${l.name})`);
       }
       console.log(`  Bind:    ${HOST}:${port} (override with HOST=127.0.0.1 or PORT=xxxx)`);
+      if (process.env.ACCESS_PASSWORD) {
+        console.log(`  Auth:    ACCESS_PASSWORD protection enabled`);
+      }
       console.log(
         `Loaded knowledge base: ${kb.stats.operators} operators, ${kb.stats.patterns} patterns, ${kb.stats.vocabulary} terms, ${kb.stats.pstackPrinciples}+${kb.stats.laurenPotetoRules} principles`
       );

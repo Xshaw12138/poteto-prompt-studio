@@ -272,6 +272,7 @@
   --arena-min-h: 150px;
   --var-col-min: 160px;
   --arena-col-min: 240px;
+  --auth-modal-max-w: 420px;
 }
 
 [data-theme="dark"] {
@@ -3001,6 +3002,20 @@ select:focus, input[type="text"]:focus, input[type="password"]:focus {
   flex-direction: column;
   gap: var(--space-2-5);
   align-items: flex-start;
+}
+
+.auth-modal {
+  max-width: var(--auth-modal-max-w);
+}
+
+.auth-error {
+  margin-top: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-sm);
+  border: var(--border-w) solid var(--err);
+  background: var(--err-soft);
+  color: var(--err);
+  font-size: var(--text-sm);
 }
 
 /* Responsive Breakpoints (CSS3 requires literal media dimensions) */

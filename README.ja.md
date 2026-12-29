@@ -101,10 +101,10 @@ Go deeper, not bigger: name what a top expert would do that I missed, start from
 
 Node.js やビルドツールのインストールは不要です。
 
-1. [Releases 最新版](https://github.com/Xshaw12138/poteto-prompt-studio/releases/latest) から `Poteto-Prompt-Studio-1.0.0-portable.exe` をダウンロードします。
+1. [Releases 最新版](https://github.com/Xshaw12138/poteto-prompt-studio/releases/latest) から `Poteto-Prompt-Studio-1.1.0-portable.exe` をダウンロードします。
 2. *（任意）* 同梱の `SHA256SUMS.txt` でハッシュ値を確認します:
    ```powershell
-   Get-FileHash .\Poteto-Prompt-Studio-1.0.0-portable.exe -Algorithm SHA256
+   Get-FileHash .\Poteto-Prompt-Studio-1.1.0-portable.exe -Algorithm SHA256
    ```
 3. `.exe` をダブルクリックして起動します。
    - **SmartScreen について:** 未署名のオープンソース実行ファイルのため、初回起動時に Windows SmartScreen の警告が出ることがあります。SHA256 がリリースページと一致することを確認し、「詳細情報」→「実行」を選択してください。
@@ -130,8 +130,28 @@ npm start
 - `HOST`: バインドアドレス（既定 `0.0.0.0` で LAN 共有有効。`HOST=127.0.0.1` でローカル限定）。
 - `PORT`: ポート番号（既定 `3456`）。
 - `POTETO_LAN_READONLY_KB=1`: リモート端末からのカスタムナレッジベース編集を禁止（`1` または `true`）。
+- `ACCESS_PASSWORD`: 任意のアクセスパスワード。設定すると Web UI と全 `/api/*` を保護します（Cookie / `Authorization: Bearer` 対応）。未設定時は認証なし。
 
-### 方法 3: ソースからデスクトップ版をビルド
+### 方法 3: Docker デプロイ（任意の `ACCESS_PASSWORD` 対応）
+
+```bash
+docker compose up -d --build
+
+# パスワード保護を有効にする場合:
+ACCESS_PASSWORD=your-strong-password docker compose up -d --build
+```
+
+### 方法 4: Chrome / Edge 拡張機能（MV3）
+
+1. [Releases 最新版](https://github.com/Xshaw12138/poteto-prompt-studio/releases/latest) から `Poteto-Prompt-Studio-1.1.0-chrome-edge-extension.zip` を展開（またはリポジトリ内の `extension/` を直接使用）。
+2. `chrome://extensions` または `edge://extensions` で「デベロッパー モード」を有効にし、「パッケージ化されていない拡張機能を読み込む」で選択します。
+3. ChatGPT / Claude / Gemini / AI Studio / DeepSeek / Kimi / Qwen の入力欄付近の `✦ Poteto` ボタン（または `Alt+Shift+U`）で完全オフライン変換でき、ワンクリックで元に戻せます。
+
+### 方法 5: Agent Skill（`SKILL.md`）
+
+`skills/poteto-prompt-studio/` を Cursor / Claude Code / Windsurf / Codex / Antigravity の skills フォルダに配置すると、診断・変換・去 AI 味チェックをそのまま組み込めます。
+
+### 方法 6: ソースからデスクトップ版をビルド
 
 ```bash
 cd desktop

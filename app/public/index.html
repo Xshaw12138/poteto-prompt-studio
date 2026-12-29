@@ -233,6 +233,27 @@
     </div>
   </div>
 
+  <div class="modal-backdrop hidden" id="auth-modal" role="dialog" aria-modal="true" aria-labelledby="auth-title">
+    <form class="modal auth-modal" id="auth-form">
+      <div class="modal-header">
+        <div>
+          <h2 id="auth-title" data-i18n="auth.title">需要访问密码</h2>
+          <p class="modal-sub" data-i18n="auth.sub">当前实例已启用 ACCESS_PASSWORD 保护，请输入密码继续使用。</p>
+        </div>
+      </div>
+      <div class="modal-body">
+        <div class="field-group">
+          <label for="auth-password-input" data-i18n="auth.label">访问密码</label>
+          <input type="password" id="auth-password-input" autocomplete="current-password" placeholder="请输入实例访问密码" data-i18n-placeholder="auth.placeholder" />
+        </div>
+        <div class="auth-error hidden" id="auth-error" role="alert"></div>
+      </div>
+      <div class="modal-footer">
+        <button type="submit" class="btn-primary" id="btn-auth-submit" data-i18n="auth.submit">解锁工作台</button>
+      </div>
+    </form>
+  </div>
+
   <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
 
   <script type="module" src="./js/app.js"></script>
