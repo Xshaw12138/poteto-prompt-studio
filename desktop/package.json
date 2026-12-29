@@ -67,13 +67,11 @@
           ]
         }
       ],
-      "icon": "assets/icon.ico"
+      "icon": "assets/icon.ico",
+      "artifactName": "Poteto-Prompt-Studio-${version}-win-${arch}.${ext}"
     },
     "portable": {
       "artifactName": "Poteto-Prompt-Studio-${version}-portable.exe"
-    },
-    "zip": {
-      "artifactName": "Poteto-Prompt-Studio-${version}-win-${arch}.${ext}"
     },
     "mac": {
       "target": [
