@@ -29,8 +29,8 @@ jobs:
   build:
     name: Build (${{ matrix.os }})
     needs: verify
-    fail-fast: false
     strategy:
+      fail-fast: false
       matrix:
         os: [windows-latest, macos-latest, ubuntu-latest]
     runs-on: ${{ matrix.os }}
