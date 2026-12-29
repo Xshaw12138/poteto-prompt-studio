@@ -1,0 +1,39 @@
+{
+  "pstack_version": "0.15.51",
+  "pstack_principles": [
+    { "id": "laziness-protocol", "group": "core", "title": "Laziness Protocol", "zh": "懒惰协议", "rule": "偏爱删除与最小有效改动，克制新增抽象层与信号透传。" },
+    { "id": "foundational-thinking", "group": "core", "title": "Foundational Thinking", "zh": "奠基思维", "rule": "写逻辑前先定核心数据结构与类型，先搭脚手架和验证再写功能。" },
+    { "id": "redesign-from-first-principles", "group": "core", "title": "Redesign from First Principles", "zh": "第一性重设计", "rule": "融入新需求时像第一天就有该需求一样重塑设计，不打层层补丁。" },
+    { "id": "attack-the-premise", "group": "core", "title": "Attack the Premise", "zh": "质疑前提", "rule": "同一假设连错两次立即停手，写下前提并直接验证它。" },
+    { "id": "subtract-before-you-add", "group": "core", "title": "Subtract Before You Add", "zh": "先减后加", "rule": "新增或重构前先删死代码、冗余校验和旧引用。" },
+    { "id": "minimize-reader-load", "group": "core", "title": "Minimize Reader Load", "zh": "最小化读者负担", "rule": "数清层数和隐藏状态，合并单调用包装层，收窄可变作用域。" },
+    { "id": "outcome-oriented-execution", "group": "core", "title": "Outcome-Oriented Execution", "zh": "结果导向执行", "rule": "有清晰阶段的迁移直奔终态架构，不留一次性兼容过渡层。" },
+    { "id": "experience-first", "group": "core", "title": "Experience First", "zh": "体验优先", "rule": "产品/UX 权衡时宁可少做几个打磨精良的，也不堆粗糙功能。" },
+    { "id": "exhaust-the-design-space", "group": "core", "title": "Exhaust the Design Space", "zh": "穷尽设计空间", "rule": "无先例的新交互或架构先做 2-3 个竞争原型横比再拍板。" },
+    { "id": "build-the-lever", "group": "core", "title": "Build the Lever", "zh": "造杠杆工具", "rule": "非平凡工作优先造可重跑的脚本/codemod/生成器，而非手工反复操作。" },
+    { "id": "model-the-domain", "group": "architecture", "title": "Model the Domain", "zh": "领域建模", "rule": "用状态机、强类型模型或注册表替代散落各地的 if-else。" },
+    { "id": "boundary-discipline", "group": "architecture", "title": "Boundary Discipline", "zh": "边界纪律", "rule": "校验集中在系统边界（CLI/配置/网络/外部 API），内部信任类型、核心保持纯函数。" },
+    { "id": "type-system-discipline", "group": "architecture", "title": "Type System Discipline", "zh": "类型纪律", "rule": "让非法状态不可表示，语义化基础类型，入口解析外部数据。" },
+    { "id": "make-operations-idempotent", "group": "architecture", "title": "Make Operations Idempotent", "zh": "幂等操作", "rule": "命令与循环在崩溃、重启和重试后收敛到同一终态。" },
+    { "id": "migrate-callers-then-delete-legacy-apis", "group": "architecture", "title": "Migrate Callers Then Delete Legacy APIs", "zh": "迁完即删旧", "rule": "引入新内部 API 时同一波迁完调用方并删掉旧 API。" },
+    { "id": "separate-before-serializing-shared-state", "group": "architecture", "title": "Separate Before Serializing Shared State", "zh": "先隔离再串行", "rule": "并发写入先消除共享（独立分支/工作区），确属不变量才加锁串行。" },
+    { "id": "prove-it-works", "group": "verification", "title": "Prove It Works", "zh": "证明它真能用", "rule": "对照真实产物验真，拒绝代理指标、口头自报或『编译通过』。" },
+    { "id": "fix-root-causes", "group": "verification", "title": "Fix Root Causes", "zh": "修根因", "rule": "追溯到第一个出错点并修复根因；仅对合法状态加保护判断。" },
+    { "id": "sequence-verifiable-units", "group": "verification", "title": "Sequence Work into Verifiable Units", "zh": "拆成可验证单元", "rule": "多步工作拆成每步都以验证收尾的小单元，逐步确认再推进。" },
+    { "id": "test-behavior-not-implementation", "group": "verification", "title": "Test Behavior, Not Implementation", "zh": "测行为不测实现", "rule": "断言用户可观察行为，实现重构时测试仍应通过。" },
+    { "id": "explain-the-number", "group": "verification", "title": "Explain the Number", "zh": "解释数字", "rule": "信任或汇报任何测量数字前先找限制器，排除测错了对象。" },
+    { "id": "guard-the-context-window", "group": "delegation", "title": "Guard the Context Window", "zh": "守卫上下文窗口", "rule": "大输出、长文件、扇出搜索路由给子代理，主线程只留摘要。" },
+    { "id": "never-block-on-the-human", "group": "delegation", "title": "Never Block on the Human", "zh": "不无谓阻塞人类", "rule": "可逆工作先做再汇报让人纠偏；不可逆操作必须暂停。" },
+    { "id": "encode-lessons-in-structure", "group": "meta", "title": "Encode Lessons in Structure", "zh": "把教训编进结构", "rule": "同一指令写到第二次就编码为 Lint/元数据/运行时检查/脚本，不再堆散文。" }
+  ],
+  "lauren_poteto_rules": [
+    { "id": "pair-with-the-human", "title": "Pair with the human", "summary": "说明问题、关键假设和成功标准；按被审且可用的成果而非 PR 数量优化。" },
+    { "id": "earn-trust-with-evidence", "title": "Earn trust with evidence", "summary": "诊断前读代码追数据流；修 bug 先复现再复测；证据必须匹配声明类型。" },
+    { "id": "make-verification-repeatable", "title": "Make verification repeatable", "summary": "复用仓库真实命令；维护行为级 feature map；把重复手测固化为可复用流程。" },
+    { "id": "treat-codebase-as-memory", "title": "Treat the codebase and history as memory", "summary": "照抄前先验证模式是否过时；修根因而非复制昨日 workaround。" },
+    { "id": "turn-corrections-into-durable-constraints", "title": "Turn corrections into durable constraints", "summary": "架构 > 类型/Lint/CI > 简洁规则 > Skill；勿把他人项目禁令当成通用禁令。" },
+    { "id": "keep-supported-path-healthy", "title": "Keep the supported path healthy", "summary": "让最短路径恰好符合推荐设计，更新旧示例与调用方。" },
+    { "id": "evaluate-rules-and-skills", "title": "Evaluate rules and skills", "summary": "基于真实失败改进规则，新会话对比改动前后真实 transcript 与产物。" },
+    { "id": "scale-only-what-you-can-verify", "title": "Scale only what you can verify", "summary": "先跑通单任务验证闭环再扩大自治与并行；子代理结果必须复核。" }
+  ]
+}

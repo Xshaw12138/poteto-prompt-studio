@@ -1,0 +1,66 @@
+{
+  "name": "poteto-prompt-studio-desktop",
+  "version": "1.0.0",
+  "private": true,
+  "productName": "Poteto Prompt Studio",
+  "description": "Poteto Prompt Studio Windows desktop app powered by Electron.",
+  "author": "Poteto Prompt Studio",
+  "type": "module",
+  "main": "main.mjs",
+  "scripts": {
+    "gen-icon": "node scripts/generate-icon.mjs",
+    "prepare-bundle": "node scripts/prepare-bundle.mjs",
+    "dev": "node scripts/prepare-bundle.mjs && electron .",
+    "build": "node scripts/generate-icon.mjs && node scripts/prepare-bundle.mjs && electron-builder --win",
+    "build:fast": "node scripts/build-fast.mjs",
+    "build:release": "node scripts/build-fast.mjs --portable"
+  },
+  "build": {
+    "appId": "com.poteto.promptstudio",
+    "productName": "Poteto Prompt Studio",
+    "asar": true,
+    "directories": {
+      "output": "dist"
+    },
+    "files": [
+      "main.mjs",
+      "preload.cjs",
+      "assets/**",
+      "app-bundle/**"
+    ],
+    "extraResources": [
+      {
+        "from": "../knowledge-base/structured",
+        "to": "knowledge-base/structured"
+      },
+      {
+        "from": "../sources/manifest.json",
+        "to": "sources/manifest.json"
+      }
+    ],
+    "win": {
+      "target": [
+        {
+          "target": "portable",
+          "arch": [
+            "x64"
+          ]
+        },
+        {
+          "target": "zip",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "icon": "assets/icon.ico"
+    },
+    "portable": {
+      "artifactName": "Poteto-Prompt-Studio-${version}-portable.exe"
+    }
+  },
+  "devDependencies": {
+    "electron": "^45.8.2",
+    "electron-builder": "^26.18.0"
+  }
+}

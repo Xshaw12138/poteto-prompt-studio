@@ -1,0 +1,161 @@
+{
+  "version": "1.0.0",
+  "sources": [
+    "cursor/plugins/pstack/skills/unslop/SKILL.md",
+    "cursor/plugins/pstack/skills/technical-writing/SKILL.md",
+    "cursor/plugins/pstack/skills/bro/SKILL.md",
+    "DeaglePC/poteto-distilled/skills/poteto-distilled/references/x-voice-playbook.md"
+  ],
+  "banned_words_en": [
+    "additionally",
+    "crucial",
+    "delve",
+    "enhance",
+    "foster",
+    "landscape",
+    "pivotal",
+    "showcase",
+    "testament",
+    "underscore",
+    "vibrant",
+    "utilize",
+    "leverage",
+    "substrate",
+    "wedge",
+    "vector",
+    "nexus",
+    "primitive",
+    "harness",
+    "surface",
+    "scaffolding",
+    "paradigm",
+    "ratchet",
+    "north star",
+    "flywheel"
+  ],
+  "banned_words_en_note": "Abstract metaphor nouns (substrate, harness, primitive, surface, scaffolding) are allowed only when naming an actual concrete tool or technical term literally.",
+  "banned_words_zh": [
+    "赋能",
+    "抓手",
+    "底层逻辑",
+    "范式转移",
+    "降维打击",
+    "生态闭环",
+    "深度剖析",
+    "干货满满",
+    "建议收藏",
+    "家人们谁懂啊",
+    "未来已来",
+    "颠覆",
+    "重塑",
+    "综上所述",
+    "总而言之",
+    "值得注意的是",
+    "需要指出的是",
+    "欢迎评论区留言",
+    "你怎么看？"
+  ],
+  "banned_phrases_regex": [
+    {
+      "id": "em_dash",
+      "lang": "both",
+      "pattern": "[—–]",
+      "severity": "error",
+      "message": "禁用破折号 — / –，改用句号或逗号拆句（pstack unslop #13，@poteto N=250 出现率 0%）。"
+    },
+    {
+      "id": "not_just_but",
+      "lang": "en",
+      "pattern": "\\bnot\\s+(?:just|only)\\b[^.!?\n]{1,60}\\bbut\\b",
+      "severity": "error",
+      "message": "禁用 'not just X, but Y' 句式，直接陈述核心结论（unslop #9）。"
+    },
+    {
+      "id": "not_just_but_zh",
+      "lang": "zh",
+      "pattern": "(不仅|不只)[^。！？\n]{1,30}(而且|更是|还)",
+      "severity": "warn",
+      "message": "避免「不仅…而且…」连接，直接说重点。"
+    },
+    {
+      "id": "serves_as",
+      "lang": "en",
+      "pattern": "\\b(serves as|stands as|boasts)\\b",
+      "severity": "warn",
+      "message": "用直白动词 is / has 替代 serves as / stands as / boasts（unslop #8）。"
+    },
+    {
+      "id": "chatbot_opener_en",
+      "lang": "en",
+      "pattern": "^(Great question|Certainly|Sure!|Of course|I'd be happy to|I hope this helps)",
+      "severity": "error",
+      "message": "删除客服吹捧开场/结尾（unslop #20 / #22）。"
+    },
+    {
+      "id": "chatbot_opener_zh",
+      "lang": "zh",
+      "pattern": "^(好问题|当然可以|没问题！|非常乐意|希望对你有帮助|有任何问题随时)",
+      "severity": "error",
+      "message": "删除客服套话开场或结尾。"
+    },
+    {
+      "id": "marketing_emoji_list",
+      "lang": "both",
+      "pattern": "[🚀🔥💡✅👇🎯✨]",
+      "severity": "error",
+      "message": "禁用营销号装饰 emoji，列表统一使用纯圆点 `• ` 或短段落。"
+    },
+    {
+      "id": "triple_bang",
+      "lang": "both",
+      "pattern": "!{2,}|！{2,}",
+      "severity": "warn",
+      "message": "禁用连续感叹号 `!!!`（@poteto 实测只偶用单个 `!`）。"
+    },
+    {
+      "id": "filler_zh",
+      "lang": "zh",
+      "pattern": "(为了能够|在某种程度上|极大地提升了|显著增强了)",
+      "severity": "warn",
+      "message": "删去连接废话或虚弱副词，换成强动词或具体数字。"
+    },
+    {
+      "id": "trailing_ing_en",
+      "lang": "en",
+      "pattern": ",\\s+(highlighting|ensuring|showcasing|underscoring|demonstrating|fostering)\\b",
+      "severity": "warn",
+      "message": "砍掉无事实增量的尾部 -ing 分词短语（unslop #3）。"
+    },
+    {
+      "id": "redundant_bold_label",
+      "lang": "both",
+      "pattern": "\\*\\*([^*\n]{2,12})[:：]\\*\\*\\s*\\1",
+      "severity": "warn",
+      "message": "禁用复读机式加粗标签（unslop #16）。"
+    }
+  ],
+  "structural_checks": [
+    "one_name_per_thing",
+    "max_one_hedge_word",
+    "no_forced_rule_of_three",
+    "no_generic_copy_paste_sentence",
+    "colon_only_before_list_or_example",
+    "active_voice_named_actor",
+    "concrete_number_or_mechanism"
+  ],
+  "x_voice_fingerprint_n250": {
+    "sample_date": "2026-12-17",
+    "sample_size": 250,
+    "median_chars": 71,
+    "p25_chars": 22,
+    "p75_chars": 242,
+    "lowercase_start_pct": 91.2,
+    "no_trailing_period_pct": 76.4,
+    "em_dash_pct": 0.0,
+    "emoji_pct": 4.4,
+    "single_exclamation_pct": 37.6,
+    "question_mark_pct": 7.2,
+    "parenthetical_aside_pct": 10.8,
+    "preferred_bullet": "• "
+  }
+}

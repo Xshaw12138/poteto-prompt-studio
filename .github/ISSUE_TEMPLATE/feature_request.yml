@@ -1,0 +1,34 @@
+name: Feature request
+description: Suggest an idea or improvement for Poteto Prompt Studio
+title: "[Feature]: "
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem or use case
+      description: What workflow or pain point would this improve?
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed solution
+      description: Describe how you would like it to work.
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives considered
+      description: Any workarounds or other options you thought of.
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      options:
+        - Offline engine / knowledge base
+        - LLM providers / settings
+        - UI / UX / desktop app
+        - Docs / tutorials
+        - Other

@@ -1,0 +1,280 @@
+[
+  {
+    "id": "restate-intent",
+    "name_zh": "目标复述对齐",
+    "name_en": "Restate Intent",
+    "skill_ref": "pstack/in-your-own-words",
+    "phase": "align",
+    "trm_fit": ["low", "medium"],
+    "trigger_signals": ["需求杂乱", "长聊天记录", "语音口述", "怕理解偏", "多个目标混杂", "slack thread", "messy"],
+    "add": [
+      "先别动手修改任何文件/代码",
+      "用大白话复述真实目标、核心问题与最终交付物",
+      "指出 1 处最可能被理解成两件事的歧义点并说明各自产出",
+      "等待用户确认后再进入执行"
+    ],
+    "remove": ["先入为主的实现步骤", "跳过确认直接开干的指令"],
+    "guardrails": ["不可跳过歧义识别", "不擅自合并多个无关需求"],
+    "template_zh": "先别动手。读完上面的背景后，用你自己的大白话复述：1. 你觉得我的真实目标和要解决的核心问题是什么；2. 给谁交什么成果、对方拿到后要做什么；3. 指出 1 处最容易被理解成两件事的歧义点，分别说说会交出什么。等我确认后再开始。",
+    "template_en": "restate in your own words what you think my goals are and what the problem i'm trying to solve is. flag any ambiguity that could change the deliverable. don't change anything yet.",
+    "source": "https://x.com/poteto/status/2104833294462607360"
+  },
+  {
+    "id": "reframe-vocabulary",
+    "name_zh": "词汇扩容重框",
+    "name_en": "Reframe with Domain Vocabulary",
+    "skill_ref": "pstack/reframe",
+    "phase": "expand",
+    "trm_fit": ["low", "medium", "high"],
+    "trigger_signals": ["高级感", "丝滑", "打击感", "顺手", "别太乱", "不知道叫什么", "形容词多", "vague feel"],
+    "add": [
+      "若存在多种问题理解，先列 2-3 个候选问题与区分信号",
+      "按影响力排序给出 8-12 个专家术语（白话解释 + 对应原话 + 核实案例 + 提问句式）",
+      "借 2-3 个相邻领域的同构解法并注明类比失效处",
+      "用新术语重写原始需求"
+    ],
+    "remove": ["模糊感性修饰词", "自造不通用黑话"],
+    "guardrails": ["只引用真实核实过的术语与案例", "不要硬凑无关学术名词"],
+    "template_zh": "我大概知道想要什么体验，但缺乏准确的专业术语。请先判断我的描述是否指向多种问题，再按对成品的影响力排序给我 8 到 12 个专家术语（一句大白话、对应我哪句话、真实案例、怎么用它提要求），并从 2 到 3 个相邻领域借同构解法（写明类比哪里失效）。最后用这些新词重写我的需求，先别动手。",
+    "template_en": "Teach me the expert words for what I'm describing. List 8 to 12 ranked terms with plain meanings, what part of my ask they name, real verified examples, and what they let me ask an agent for. Borrow 2 to 3 neighboring fields (noting where each analogy breaks), note what I missed, then rewrite my prompt with those terms.",
+    "source": "https://x.com/poteto/status/2128224903812006072"
+  },
+  {
+    "id": "sharpen-depth",
+    "name_zh": "四维深化不膨胀",
+    "name_en": "Sharpen (Deeper, Not Bigger)",
+    "skill_ref": "pstack/sharpen",
+    "phase": "expand",
+    "trm_fit": ["medium", "high"],
+    "trigger_signals": ["太浅", "太泛", "完善提示词", "帮我调研", "帮我设计", "写个方案", "make deeper"],
+    "add": [
+      "顶级专家会做但我没问到的动作",
+      "最原始的一手材料（替代二手摘要）",
+      "具体专业方法与工具",
+      "除你我主观判断外的外部客观证据",
+      "实验能决定的直接做原型建议，品味偏好留给用户"
+    ],
+    "remove": ["无意义的横向功能扩张", "空洞的『全面/深入/详细』"],
+    "guardrails": ["保持任务边界做深不做大", "不替用户做产品品味决定"],
+    "template_zh": "我想把这个任务做深，不是做大。重写前先回答四点：1. 该领域顶级专家会做但我没问到的动作；2. 他们会直接下手的最原始一手材料；3. 他们会用的具体方法与工具；4. 除你我主观感觉外的外部客观证据。然后按这四点重写提示词（能靠原型/实验定夺的让它试完推荐，偏好取舍留给我）。",
+    "template_en": "I want a deeper version of this task, not a bigger one. Before rewriting it, do four things: 1. Say what a top professional would do that I'm not asking for. 2. Name the rawest material they would start from. 3. Name the specific methods and tools they would use. 4. Say what, other than you or me, would show the result is right. Then rewrite my prompt to ask for exactly that.",
+    "source": "https://github.com/cursor/plugins/blob/main/pstack/skills/sharpen/SKILL.md"
+  },
+  {
+    "id": "delusional-100x",
+    "name_zh": "妄想型数量级加压",
+    "name_en": "Delusional 10x-100x Escalation",
+    "skill_ref": "community/be-delusional",
+    "phase": "escalate",
+    "trm_fit": ["high"],
+    "trigger_signals": ["稍微", "优化一下", "快一点", "清理一下", "补点测试", "重构", "slightly faster", "clean up"],
+    "add": [
+      "点破原句隐含的温和上限",
+      "选择数量级杠杆（10x-100x指标跃升 / 删半不坏 / 历史全量属性测试 / 隐式不变量形式化证明或反例）",
+      "硬护栏1：先采集基线数据",
+      "硬护栏2：既有测试与公开契约只读禁改",
+      "硬护栏3：若撞上物理或算法墙，允许诚实证明真实上限，严禁编造数字"
+    ],
+    "remove": ["稍微", "尽量", "适当", "世界级", "大幅提升"],
+    "guardrails": ["严禁扩充无关功能范围", "严禁用于目标未定或不可逆生产写入", "必须配硬不变量与证明门槛"],
+    "template_zh": "目标：[100x 性能提升 / 删掉 50% 代码且不破坏任何行为 / 把历史全部 bug 转成属性测试 / 提取隐式不变量并形式化证明或找出反例]。\n基线：先测量当前未改动状态并记录。\n硬约束：[公开契约与既有测试只读禁删改]。\n证明标准：[可复现基准/全量测试/反例输出]；若因物理或架构上限达不到目标，用证据证明真实上限并交出已验证的最大改进，禁止编造。",
+    "template_en": "Push [target] by an order of magnitude ([100x faster / delete half without breaking behavior / turn every past bug into a property test / prove all implicit invariants or find counterexamples]). Capture baseline first. Hard invariant: [existing contract and tests are read-only]. Proof bar: [objective benchmark/suite/counterexample]. If the full target hits a real wall, prove the true ceiling with evidence instead of fabricating results.",
+    "source": "https://x.com/poteto/status/2126754224843473374"
+  },
+  {
+    "id": "empirical-proof",
+    "name_zh": "实证验真与基准七问",
+    "name_en": "Empirical Verification & Benchmark Checklist",
+    "skill_ref": "pstack/benchmark-checklist",
+    "phase": "verify",
+    "trm_fit": ["low", "medium", "high"],
+    "trigger_signals": ["修好了吗", "测一下", "快了多少", "确认没问题", "验证", "build passed", "is it fixed"],
+    "add": [
+      "植入 be empirical / prove empirically",
+      "要求走真实用户入口（UI/CLI/API）而非只看构建通过",
+      "给出『结论 -> 实测命令/输出/截图』一一对应关系并标出未验证项",
+      "涉及性能数字时必答基准七问（限制器、调优、物理极限、错误率、5轮A/B、端到端占比、确实执行）"
+    ],
+    "remove": ["确保没问题", "帮我看看觉得行不行", "只汇报『已完成』"],
+    "guardrails": ["缺证据的指标一律标为 INCONCLUSIVE", "不得编造未运行的命令或数字"],
+    "template_zh": "be empirical. 不要只给 build passed 或代码推理。运行真实用户路径，给出「结论 -> 实测命令/真实输出/截图」对应表，标出仍未验证的部分。涉及性能数字时，逐项回答限制器是谁、是否生产配置调优、是否违背物理极限、错误率、5 轮 A/B 中位数与区间、端到端占比、是否确认在计时段执行。",
+    "template_en": "be empirical. prove empirically. Exercise the real user path (not just build logs), map every claim to actual command output/artifacts, and flag anything unverified. For performance numbers, verify limiter, production tuning, theoretical limits, error rate, 5 alternating A/B runs with median/range, end-to-end share, and confirm work ran inside the timer.",
+    "source": "https://github.com/cursor/plugins/blob/main/pstack/skills/benchmark-checklist/SKILL.md"
+  },
+  {
+    "id": "root-cause-over-bandaid",
+    "name_zh": "根因修复禁创可贴",
+    "name_en": "Fix Root Causes, Ban Bandaids",
+    "skill_ref": "pstack/principle-fix-root-causes",
+    "phase": "implement",
+    "trm_fit": ["medium", "high"],
+    "trigger_signals": ["打个补丁", "加个判断跳过", "try-catch", "最小改动能跑就行", "workaround", "quick fix"],
+    "add": [
+      "先复现问题并追踪调用链/数据流到第一个出错位置",
+      "修复根因而非用防御式判空或吞异常掩盖症状",
+      "若外部不可控限制迫使使用 workaround，写明限制与移除条件"
+    ],
+    "remove": ["最小创可贴", "随便屏蔽报错", "先加注释说明绕过原因"],
+    "guardrails": ["不借根因修复名义扩大无关重构范围", "仅对真正合法的边界状态加 guard"],
+    "template_zh": "不要打临时补丁或加判空/try-catch 吞掉报错。先用实际入口复现，追踪调用链与数据流到第一个出错的位置，修复根因后用完全相同的步骤复测。若确属外部不可控限制必须临时绕过，明确写出限制和移除条件。",
+    "template_en": "Do not apply a bandaid patch or swallow errors. Reproduce first, trace the call/data flow to the first place the system went wrong, fix the root cause within scope, and re-run the exact same repro steps. If an external constraint forces a workaround, state its limitation and removal condition.",
+    "source": "https://poteto.fyi/prompts/quick-fixes-considered-harmful/"
+  },
+  {
+    "id": "strip-curse-of-knowledge",
+    "name_zh": "剥离知识诅咒",
+    "name_en": "Strip Curse of Knowledge",
+    "skill_ref": "poteto-distilled/mode-a",
+    "phase": "prune",
+    "trm_fit": ["medium", "high"],
+    "trigger_signals": ["第一步...第二步...", "按我这8步做", "用X库的Y函数", "我猜肯定是", "step by step"],
+    "add": [
+      "收敛为清晰三要素：Intent（目标与判据）+ Raw context（一手日志/路径/复现）+ Real constraints（硬约束）"
+    ],
+    "remove": ["强模型无需手把手教的微观 How", "硬编码 Skill 调用顺序", "先入为主且未验证的归因猜测"],
+    "guardrails": ["低 TRM 高危操作允许保留必要步骤护栏", "保留用户真正改变架构的硬约束"],
+    "template_zh": "目标：[最终要达成的结果与成功判据]。\n已知材料：[日志/文件路径/复现步骤]。\n硬约束：[不可违背的边界，如先别改代码/不改公开契约]。\n其余实现路径由你先查证后自主选择最优方案。",
+    "template_en": "Goal: [outcome and success criteria].\nRaw context: [logs/paths/repro steps].\nReal constraints: [hard boundaries only].\nChoose the best approach after inspecting the actual system.",
+    "source": "https://github.com/DeaglePC/poteto-distilled"
+  },
+  {
+    "id": "deepcoding-frontload",
+    "name_zh": "深度编码上下文前置",
+    "name_en": "Deepcoding Context Frontload",
+    "skill_ref": "articles/deepcoding",
+    "phase": "architect",
+    "trm_fit": ["medium", "high"],
+    "trigger_signals": ["开发新功能", "写模块", "上线生产", "设计状态机", "重构架构", "new feature"],
+    "add": [
+      "先命名核心数据结构、类型与状态机（让非法状态不可表示）",
+      "明确系统边界校验与内部纯函数核心",
+      "前置关键不变量和验收标准，再开始写代码"
+    ],
+    "remove": ["只给终态草图的 vibecoding 许愿描述"],
+    "guardrails": ["仅前置高信号上下文，避免粘贴无关大文件污染窗口"],
+    "template_zh": "动手写实现代码前，先完成三件事并等我扫一眼（或作为小步单元先定稿）：1. 定义核心数据结构、类型或状态机，让非法状态不可表示；2. 划清系统边界校验与内部纯函数核心；3. 列出关键不变量和可运行的验收标准。然后再逐步实现并每步验证。",
+    "template_en": "Before writing implementation code: 1. Define the core data shapes, types, or state machine so illegal states are unrepresentable. 2. Place validation at system boundaries and keep core logic pure. 3. List key invariants and runnable acceptance checks. Then implement in small verified units.",
+    "source": "https://x.com/poteto/status/2014257661035094246"
+  },
+  {
+    "id": "overnight-autonomy-contract",
+    "name_zh": "通宵自治契约",
+    "name_en": "Overnight Autonomy Contract",
+    "skill_ref": "pstack/figure-it-out + show-me-your-work",
+    "phase": "delegate",
+    "trm_fit": ["high"],
+    "trigger_signals": ["我要睡了", "开会去", "通宵跑", "别停下来问我", "自主做完", "run overnight", "going to bed"],
+    "add": [
+      "隔离工作区（独立分支/worktree/沙箱）",
+      "可证伪完成判据（禁止写『跑 4 小时』）",
+      "明确权限预授权与不可逆操作暂停线",
+      "追加写入 decisions.tsv 审计日志",
+      "连续卡死退出条款"
+    ],
+    "remove": ["干满 X 小时", "有事随时问我", "自由发挥"],
+    "guardrails": ["force-push、部署、删数据、对外发消息必须暂停确认", "高风险/无测试仓库禁止直接切通宵自治"],
+    "template_zh": "我要离开，可逆操作别停下来问我。\n工作区：在基于 <base> 的独立分支/worktree 里完成 <目标>。\n完成判据（done means）：<可执行且分得出成败的检查>。\n权限边界：允许自动本地 commit；遇 force-push、部署、删数据或对外发消息必须暂停。\n留痕：每完成关键决策或单元，追加一行到 decisions.tsv（时间/阶段/决策/理由/证据指针/结果）。\n退出条款：同一卡点连续失败时停下，写清已排除的假设和待拍板选项。",
+    "template_en": "I'm stepping away; proceed autonomously on reversible steps. Work in an isolated branch/worktree based on <base> to achieve <goal>. Done means: <falsifiable runnable check>. Pre-authorized: local commits. Always pause for: force-push, deploys, data deletion, external messages. Log key decisions (ts, phase, decision, why, evidence, result) to decisions.tsv. Stop and summarize blockers/eliminated hypotheses if truly stuck.",
+    "source": "https://github.com/cursor/plugins/blob/main/pstack/skills/figure-it-out/SKILL.md"
+  },
+  {
+    "id": "environment-hardening",
+    "name_zh": "环境加固替代口头纠偏",
+    "name_en": "Environment Hardening",
+    "skill_ref": "pstack/correct + no-comments",
+    "phase": "harden",
+    "trm_fit": ["medium", "high"],
+    "trigger_signals": ["说了三遍", "又犯了", "每次都忘", "重复错误", "注释乱七八糟", "keeps making the same mistake"],
+    "add": [
+      "读取 git log/回滚/review 归类重复错误",
+      "按最高可行层级固化：架构 > 类型/报错指路的 Lint/CI > 行为测试 > 极简文档（最后）",
+      "证明每条新检查能在真实历史错误上跑出失败",
+      "清掉逃生舱式注释"
+    ],
+    "remove": ["继续往 AGENTS.md 追加情绪化警告", "一次性口头叮嘱"],
+    "guardrails": ["勿机械照搬他人项目特有的禁令（如禁 useEffect）", "本地与 CI 运行同一检查命令"],
+    "template_zh": "我们反复因为同类错误纠正 Agent：[描述错误]。请检查 git 历史与 review 归类问题，然后按最高有效层级永久防住它：1. 改架构/数据结构让错误写不出来；2. 加类型约束或报错信息直接指明正确替代写法的 Lint/CI；3. 补行为测试；4. 仅无法机械化的判断才写极简文档。证明每条新检查都会在一个真实历史错误上失败。",
+    "template_en": "We keep correcting agents for the same mistake: [error class]. Inspect git history and reviews to group mistake classes, then prevent recurrence at the highest level that works: 1. architecture/data model, 2. types or lint/CI whose error names the replacement, 3. behavioral tests, 4. concise docs only as a last resort. Prove each new check fails on a real past mistake.",
+    "source": "https://github.com/cursor/plugins/blob/main/pstack/skills/correct/SKILL.md"
+  },
+  {
+    "id": "unstructured-text-audit",
+    "name_zh": "非结构化文本审计",
+    "name_en": "Unstructured Agent Text Audit",
+    "skill_ref": "pstack/no-prose",
+    "phase": "harden",
+    "trm_fit": ["medium", "high"],
+    "trigger_signals": ["AGENTS.md", "CLAUDE.md", "cursor rules", "rules 太长", "文档越堆越厚", "skill 膨胀"],
+    "add": [
+      "盘点全部面向 Agent 的文本文件与字节数并逐条三分",
+      "可强制项先转代码/类型/Lint/测试并验证报错后再删散文",
+      "对幸存文本跑三臂盲测消融（A全量/B仅领域/C最小根，3次隔离重复 + 预注册剪枝线 + transcript 防泄漏 + 异族盲评）",
+      "达不到门槛一律删除"
+    ],
+    "remove": ["只做文案排版润色却保留重复或可强制的文字"],
+    "guardrails": ["无替代执行代码前禁止删掉安全/运营红线", "仅做单短文件审计时可跳过盲测仪式"],
+    "template_zh": "审计仓库里所有面向 Agent 的非结构化文本（AGENTS.md、CLAUDE.md、rules、skills、规格 md），把可执行规则尽量转为代码/类型/Lint/测试，再用盲测消融验证剩余文本是否真的值它的上下文：1. 盘点文件与字节数并三分（复述代码/可机械强制/不可约判断）；2. 先强制再删死文；3. 对幸存文本跑 A(全量)/B(仅领域)/C(最小根) 三臂盲测消融（3 次隔离重复、预注册剪枝线、审 transcript 防偷看、异族评委盲评）；4. 删掉未达标文本，复发失败转测试。",
+    "template_en": "Audit all unstructured agent-facing text in this repo (AGENTS.md, skills, rules, architecture docs) and replace as much as possible with code, types, lints, and tests. 1. Inventory byte sizes and classify each claim (restates code / mechanically enforceable / irreducible judgment). 2. Enforce first and delete dead prose. 3. Run a blinded 3-arm ablation (A full, B domain-only, C minimal root; 3 isolated replicates, pre-registered prune rule, transcript leak audit, cross-vendor judge). 4. Delete everything that misses the bar.",
+    "source": "https://x.com/poteto/status/2128595523787431957"
+  },
+  {
+    "id": "distill-to-prompt",
+    "name_zh": "系统蒸馏为高密度规格",
+    "name_en": "Distill System to Dense Prompt",
+    "skill_ref": "prompts/distilling-an-implementation-into-a-prompt",
+    "phase": "compress",
+    "trm_fit": ["medium", "high"],
+    "trigger_signals": ["复刻系统", "总结成 prompt", "蒸馏成规格", "交接文档", "distill"],
+    "add": [
+      "按四层精确规格组织：运行载体与分工 -> 数据结构与参数 -> 确定性规则与阈值 -> 明确不做的事（负约束）"
+    ],
+    "remove": ["空洞愿景词", "情绪化修饰语"],
+    "guardrails": ["数字和参数必须源自实际代码或设计，不编造"],
+    "template_zh": "把 [目标系统/实现] 蒸馏成一段高密度、可直接用于复刻的技术规格提示词。严格按四层写：1. 运行载体与模块分工；2. 核心数据结构与精确参数；3. 确定性状态/路由/切换规则与阈值；4. 明确不做的事（负约束）。删掉所有形容词和愿景套话。",
+    "template_en": "Distill [system/implementation] into one dense, regenerative specification prompt covering: 1. runtime and component responsibilities, 2. core data representations and exact parameters, 3. deterministic rules and thresholds, 4. explicit non-behaviors (what it never does). Zero fluff or vision slogans.",
+    "source": "https://x.com/poteto/status/2119313623155888626"
+  },
+  {
+    "id": "max-entropy-exploration",
+    "name_zh": "速涂最大熵探索",
+    "name_en": "Max-Entropy Speedpainting Exploration",
+    "skill_ref": "poteto-distilled/speedpainting + dont-ask-demo",
+    "phase": "explore",
+    "trm_fit": ["low", "medium"],
+    "trigger_signals": ["仪表盘", "设计首页", "创意", "千篇一律", "该不该做", "惊艳", "ui design"],
+    "add": [
+      "先显式列出 10 个最常见平庸套路并全部禁用",
+      "快速做 3-5 个粗糙但可扔掉、离默认最远且彼此差异最大的原型放进统一切换器",
+      "用可交互 Demo 替代关于『该不该做』的空谈"
+    ],
+    "remove": ["直接出最终精致版", "业界最佳实践模板", "先写 5 页可行性文档"],
+    "guardrails": ["探索阶段允许粗糙，选定方向后再走深化与验证"],
+    "template_zh": "先列出大家做 [X] 最常见的 10 种默认套路，把它们全部扔掉。做 5 个粗糙但可扔掉的原型，要求离那 10 种默认越远越好、彼此差异越大越好，放进一个统一切换器并附截图，让我从奇怪但有灵气的方向里挑一个再精修。",
+    "template_en": "list the 10 most common ways people design [X] and ignore all of them. Build 5 rough throwaway prototypes as far from those defaults and from each other as possible, behind one switcher, so I can mine the weird ones and refine what works.",
+    "source": "https://github.com/DeaglePC/poteto-distilled"
+  },
+  {
+    "id": "unslop-clarity",
+    "name_zh": "去 AI 味与说人话",
+    "name_en": "Unslop & Plain Human Voice",
+    "skill_ref": "pstack/unslop + bro",
+    "phase": "polish",
+    "trm_fit": ["low", "medium", "high"],
+    "trigger_signals": ["润色", "AI 味", "太书面", "推文", "文案", "pr description", "unslop", "所有输出最终润色"],
+    "add": [
+      "短直白陈述句、主动语态、一物一名",
+      "用具体数字和机制替代情绪形容词",
+      "先说对用户改变了什么"
+    ],
+    "remove": [
+      "破折号 — 与句中冒号连词",
+      "不仅 X 而且 Y、强行三连排比",
+      "AI 装腔词（赋能/抓手/底层逻辑/delve/crucial/leverage/paradigm）",
+      "装饰性 emoji 列表、客服套话、空泛升华结尾"
+    ],
+    "guardrails": ["保留原有事实与精确技术名词", "不要在未获要求时擅自套用 Lauren 个人履历"],
+    "template_zh": "保留原意和事实，删掉所有 AI 腔：去掉破折号、不仅…而且…、强行三连排比、抽象装腔词、装饰性 emoji、客服开场和空泛结尾。改用短直白陈述句、主动语态和具体数字/机制；如果一句话原封不动贴到任何别的项目也成立，直接删掉。",
+    "template_en": "Cut AI tells while keeping meaning and tone. Remove em dashes, mid-sentence colons, 'not just X, but Y', forced threes, abstract buzzwords (delve/crucial/leverage/paradigm/substrate), decorative emojis, chatbot openers, and generic endings. Use plain verbs, active voice, one idea per sentence, and concrete numbers.",
+    "source": "https://github.com/cursor/plugins/blob/main/pstack/skills/unslop/SKILL.md"
+  }
+]

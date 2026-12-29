@@ -1,0 +1,167 @@
+{
+  "generated_at": "2026-12-28T02:32:01.844Z",
+  "attribution": "非官方社区资源整合。所有核心思想、原版提示词与 pstack 原则归原作者 Lauren Tan (@poteto) 及各开源仓库作者所有。",
+  "github_repos": [
+    {
+      "id": "lauren-poteto-rules",
+      "url": "https://github.com/unicodef1wn/lauren-poteto-rules.git",
+      "subpath": null,
+      "subset": null,
+      "version": null,
+      "commit_sha": "a6f818e107855df5603c8f36f626de4b1125e5b7",
+      "commit_date": "2026-09-21 19:53:13 +0300",
+      "license": "MIT",
+      "file_count": 5,
+      "local_path": "sources/github/lauren-poteto-rules",
+      "role": "8条工程规则与正反例"
+    },
+    {
+      "id": "poteto-distilled",
+      "url": "https://github.com/DeaglePC/poteto-distilled.git",
+      "subpath": null,
+      "subset": null,
+      "version": null,
+      "commit_sha": "c8c88e2cb6ac60fd285bb1e10845589f84a3e302",
+      "commit_date": "2026-12-17 11:24:35 +0800",
+      "license": "MIT",
+      "file_count": 12,
+      "local_path": "sources/github/poteto-distilled",
+      "role": "双核蒸馏技能 + X指纹(N=250) + 12-06~12-16增量"
+    },
+    {
+      "id": "pstack",
+      "url": "https://github.com/cursor/plugins.git",
+      "subpath": "pstack",
+      "subset": null,
+      "version": "0.15.51",
+      "commit_sha": "3f7f415a493a0d5d42c8a178469f0146e8e7f6a1",
+      "commit_date": "2026-12-24 13:41:33 +0530",
+      "license": "MIT",
+      "file_count": 643,
+      "local_path": "sources/github/pstack",
+      "role": "官方60技能/24原则/22剧本(稀疏检出)"
+    },
+    {
+      "id": "poteto-how",
+      "url": "https://github.com/poteto/how.git",
+      "subpath": null,
+      "subset": null,
+      "version": null,
+      "commit_sha": "b1ef42969ea7a2bb50aa26c2480274828a0385e7",
+      "commit_date": "2026-04-14 15:14:27 -0700",
+      "license": "MIT",
+      "file_count": 9,
+      "local_path": "sources/github/poteto-official/how",
+      "role": "官方/how子代理代码解释技能"
+    },
+    {
+      "id": "poteto-brainmaxxing",
+      "url": "https://github.com/poteto/brainmaxxing.git",
+      "subpath": null,
+      "subset": null,
+      "version": null,
+      "commit_sha": "ec4d8e43dee639d6f5d94aed3ca16af7b298ecfc",
+      "commit_date": "2026-02-27 11:47:24 -0800",
+      "license": "MIT",
+      "file_count": 36,
+      "local_path": "sources/github/poteto-official/brainmaxxing",
+      "role": "官方持久化记忆库与 reflect/ruminate/meditate"
+    },
+    {
+      "id": "poteto-verification-skill-example",
+      "url": "https://github.com/poteto/verification-skill-example.git",
+      "subpath": null,
+      "subset": null,
+      "version": null,
+      "commit_sha": "d5abe70d0d8c671672b6cef4069363f26c488feb",
+      "commit_date": "2026-07-30 13:07:46 -0700",
+      "license": "unknown",
+      "file_count": 37,
+      "local_path": "sources/github/poteto-official/verification-skill-example",
+      "role": "官方 Feature Map 与验证技能样板"
+    },
+    {
+      "id": "poteto-noodle",
+      "url": "https://github.com/poteto/noodle.git",
+      "subpath": null,
+      "subset": "docs/skills/README/CHANGELOG only",
+      "version": null,
+      "commit_sha": "82d2921c52370f23f29086de81ccfb600939c037",
+      "commit_date": "2026-03-19 00:41:03 -0700",
+      "license": "MIT",
+      "file_count": 643,
+      "local_path": "sources/github/poteto-official/noodle",
+      "role": "官方技能编排器 Noodle 文档子集"
+    },
+    {
+      "id": "awesome-100x-prompts",
+      "url": "https://github.com/songth1ef/awesome-100x-prompts.git",
+      "subpath": null,
+      "subset": null,
+      "version": null,
+      "commit_sha": "cd35b248dd68c76cbf54efbd21a85460e63f0035",
+      "commit_date": "2026-12-06 06:05:28 -0800",
+      "license": "see LICENSE file",
+      "file_count": 43,
+      "local_path": "sources/github/community-prompts/awesome-100x-prompts",
+      "role": "112条@poteto提示词多语言索引"
+    },
+    {
+      "id": "poteto-method",
+      "url": "https://github.com/mrtransition/poteto-method.git",
+      "subpath": null,
+      "subset": null,
+      "version": null,
+      "commit_sha": "e0872ef2535523370b1d690f44f633eaf788197b",
+      "commit_date": "2026-12-09 10:04:05 +0800",
+      "license": "MIT",
+      "file_count": 10,
+      "local_path": "sources/github/community-prompts/poteto-method",
+      "role": "中文操作化再组织(P1-P15)"
+    },
+    {
+      "id": "be-delusional",
+      "url": "https://github.com/DannyMac180/skills.git",
+      "subpath": "be-delusional",
+      "subset": null,
+      "version": null,
+      "commit_sha": "02d6036780a2a448f7c52e22eeeaefb7be001858",
+      "commit_date": "2026-12-26 14:56:37 -0500",
+      "license": "unknown",
+      "file_count": 2,
+      "local_path": "sources/github/community-prompts/be-delusional",
+      "role": "灵感源于@poteto的4步妄想提示词改写技能"
+    }
+  ],
+  "poteto_fyi": {
+    "source": "https://poteto.fyi",
+    "fetched_at": "2026-12-28T02:25:49.098Z",
+    "llms_txt_ok": true,
+    "feed_new_urls_count": 0,
+    "counts": {
+      "prompts": 39,
+      "articles": 8,
+      "interviews": 10,
+      "core": 14,
+      "failed_total": 0
+    }
+  },
+  "x_and_web": {
+    "x_profile_url": "https://x.com/poteto",
+    "x_inspected_at": "2026-12-28",
+    "x_login_wall": true,
+    "x_visible_posts": "1 pinned (2026-11-15) + 4 recent (2026-12-26 to 2026-12-28); 2026-12-16 to 2026-12-25 blocked by login wall",
+    "extra_notes_path": "sources/x-and-web/extra-talks-and-web.md",
+    "x_snapshot_path": "sources/x-and-web/x-poteto-snapshot.md"
+  },
+  "knowledge_base_structured_counts": {
+    "operators": 14,
+    "patterns": 29,
+    "pstack_principles": 24,
+    "lauren_poteto_rules": 8,
+    "vocabulary": 54,
+    "anti_slop_banned_en": 25,
+    "anti_slop_banned_zh": 19,
+    "anti_slop_regexes": 11
+  }
+}

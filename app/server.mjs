@@ -1,0 +1,353 @@
+import http from 'node:http';
+import crypto from 'node:crypto';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { loadKnowledge, loadUserKnowledge, mutateUserKnowledge, resolveKbPaths } from './engine/knowledge-loader.mjs';
+import { lintAntiSlop, autoCleanSlop } from './engine/anti-slop-linter.mjs';
+import { transformOffline } from './engine/offline-engine.mjs';
+import { transformWithLLM, transformWithLLMStream, testLLMConnection, listLLMModels } from './engine/llm-engine.mjs';
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const PUBLIC_DIR = path.join(__dirname, 'public');
+const MAX_BODY_BYTES = 1024 * 1024;
+const HOST = process.env.HOST || '0.0.0.0';
+const BASE_PORT = Number(process.env.PORT || 3456);
+
+function isLoopbackRequest(req) {
+  const addr = String(req?.socket?.remoteAddress || '');
+  return addr === '127.0.0.1' || addr === '::1' || addr === '::ffff:127.0.0.1';
+}
+
+const VIRTUAL_IFACE_RE = /vmware|vmnet|virtualbox|vbox|vethernet|hyper-v|docker|wsl|meta|clash|tun|tap|zerotier|tailscale/i;
+
+export function getLanUrls(port) {
+  const nets = os.networkInterfaces();
+  const entries = [];
+  for (const [name, list] of Object.entries(nets)) {
+    for (const info of list || []) {
+      if (info.family !== 'IPv4' || info.internal) continue;
+      if (info.address.startsWith('169.254.') || info.address.startsWith('198.18.')) continue;
+      entries.push({
+        name,
+        ip: info.address,
+        url: `http://${info.address}:${port}`,
+        isVirtual: VIRTUAL_IFACE_RE.test(name),
+      });
+    }
+  }
+  entries.sort((a, b) => Number(a.isVirtual) - Number(b.isVirtual) || a.name.localeCompare(b.name));
+  return entries;
+}
+
+const MIME = {
+  '.html': 'text/html; charset=utf-8',
+  '.css': 'text/css; charset=utf-8',
+  '.js': 'text/javascript; charset=utf-8',
+  '.mjs': 'text/javascript; charset=utf-8',
+  '.json': 'application/json; charset=utf-8',
+  '.svg': 'image/svg+xml; charset=utf-8',
+  '.png': 'image/png',
+  '.ico': 'image/x-icon',
+};
+
+function sendJson(res, status, data) {
+  const body = JSON.stringify(data);
+  res.writeHead(status, {
+    'Content-Type': 'application/json; charset=utf-8',
+    'Cache-Control': 'no-store',
+  });
+  res.end(body);
+}
+
+function readJsonBody(req) {
+  return new Promise((resolve, reject) => {
+    const chunks = [];
+    let size = 0;
+    req.on('data', (chunk) => {
+      size += chunk.length;
+      if (size > MAX_BODY_BYTES) {
+        reject(Object.assign(new Error('请求体过大（上限 1MB）'), { status: 413 }));
+        req.destroy();
+        return;
+      }
+      chunks.push(chunk);
+    });
+    req.on('end', () => {
+      try {
+        const raw = Buffer.concat(chunks).toString('utf8');
+        resolve(raw ? JSON.parse(raw) : {});
+      } catch {
+        reject(Object.assign(new Error('请求 JSON 格式无效'), { status: 400 }));
+      }
+    });
+    req.on('error', reject);
+  });
+}
+
+function serveStatic(reqPath, res) {
+  const safePath = reqPath === '/' ? 'index.html' : reqPath.replace(/^\/+/, '');
+  const resolved = path.resolve(PUBLIC_DIR, safePath);
+  if (!resolved.startsWith(PUBLIC_DIR + path.sep) && resolved !== path.join(PUBLIC_DIR, 'index.html')) {
+    sendJson(res, 403, { ok: false, error: 'Forbidden' });
+    return;
+  }
+  if (!fs.existsSync(resolved) || fs.statSync(resolved).isDirectory()) {
+    // SPA fallback to index.html for unknown non-api paths without extension
+    if (!path.extname(safePath)) {
+      const idx = path.join(PUBLIC_DIR, 'index.html');
+      if (fs.existsSync(idx)) {
+        res.writeHead(200, { 'Content-Type': MIME['.html'], 'Cache-Control': 'no-cache' });
+        res.end(fs.readFileSync(idx));
+        return;
+      }
+    }
+    sendJson(res, 404, { ok: false, error: 'Not found' });
+    return;
+  }
+  const ext = path.extname(resolved).toLowerCase();
+  res.writeHead(200, {
+    'Content-Type': MIME[ext] || 'application/octet-stream',
+    'Cache-Control': 'no-cache',
+  });
+  res.end(fs.readFileSync(resolved));
+}
+
+export function createAppServer({
+  getBindHost = () => HOST,
+  getLanReadOnlyKb = () => process.env.POTETO_LAN_READONLY_KB === '1' || process.env.POTETO_LAN_READONLY_KB === 'true',
+  instanceId = crypto.randomBytes(6).toString('hex'),
+} = {}) {
+  return http.createServer(async (req, res) => {
+    const url = new URL(req.url || '/', `http://${req.headers.host || '127.0.0.1'}`);
+    const pathname = decodeURIComponent(url.pathname);
+    const isLocal = isLoopbackRequest(req);
+    const lanReadOnlyKb = Boolean(getLanReadOnlyKb());
+    const clientAccess = { isLocal, lanReadOnlyKb, canEditCustomKb: isLocal || !lanReadOnlyKb };
+
+    try {
+      if (req.method === 'GET' && pathname === '/api/health') {
+        const kb = loadKnowledge();
+        const port = req.socket?.localPort || BASE_PORT;
+        sendJson(res, 200, {
+          ok: true,
+          version: '1.0.0',
+          instanceId,
+          bindHost: getBindHost(),
+          lanUrls: getLanUrls(port),
+          clientAccess,
+          knowledgeStats: kb.stats,
+        });
+        return;
+      }
+
+      if (req.method === 'GET' && pathname === '/api/knowledge') {
+        const kb = loadKnowledge();
+        sendJson(res, 200, {
+          ok: true,
+          operators: kb.operators,
+          patterns: kb.patterns,
+          principles: kb.principles,
+          vocabulary: kb.vocabulary,
+          antiSlop: kb.antiSlop,
+          userKb: kb.userKb,
+          clientAccess,
+          stats: kb.stats,
+        });
+        return;
+      }
+
+      if (req.method === 'POST' && pathname === '/api/transform') {
+        const body = await readJsonBody(req);
+        const rawPrompt = String(body.rawPrompt || '').trim();
+        if (!rawPrompt) {
+          sendJson(res, 400, { ok: false, error: '请输入需要升级的原始提示词' });
+          return;
+        }
+        const kb = loadKnowledge();
+        const mode = body.mode === 'llm' ? 'llm' : 'offline';
+        if (mode === 'llm') {
+          try {
+            const result = await transformWithLLM(body, body.llmConfig || {}, kb);
+            sendJson(res, 200, { ok: true, result });
+          } catch (err) {
+            sendJson(res, 400, { ok: false, error: err.message || '大模型调用失败' });
+          }
+          return;
+        }
+        const result = transformOffline(body, kb);
+        sendJson(res, 200, { ok: true, result });
+        return;
+      }
+
+      if (req.method === 'POST' && pathname === '/api/transform-stream') {
+        const body = await readJsonBody(req);
+        const rawPrompt = String(body.rawPrompt || '').trim();
+        if (!rawPrompt) {
+          sendJson(res, 400, { ok: false, error: '请输入需要升级的原始提示词' });
+          return;
+        }
+        const kb = loadKnowledge();
+        const mode = body.mode === 'llm' ? 'llm' : 'offline';
+
+        res.writeHead(200, {
+          'Content-Type': 'text/event-stream; charset=utf-8',
+          'Cache-Control': 'no-cache',
+          Connection: 'keep-alive',
+          'X-Accel-Buffering': 'no',
+        });
+
+        const ac = new AbortController();
+        let closed = false;
+        res.on('close', () => {
+          if (!res.writableEnded) {
+            closed = true;
+            ac.abort();
+          }
+        });
+        const emit = (event, data) => {
+          if (closed || res.writableEnded) return;
+          res.write(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`);
+        };
+
+        try {
+          if (mode === 'offline') {
+            emit('status', { stage: 'parsing', model: 'offline' });
+            const result = transformOffline(body, kb);
+            emit('done', { ok: true, result });
+          } else {
+            const result = await transformWithLLMStream(body, body.llmConfig || {}, kb, {
+              signal: ac.signal,
+              onEvent: emit,
+            });
+            emit('done', { ok: true, result });
+          }
+        } catch (err) {
+          if (!closed && err?.name !== 'AbortError') {
+            emit('error', { ok: false, error: err.message || '大模型流式调用失败' });
+          }
+        } finally {
+          if (!res.writableEnded) res.end();
+        }
+        return;
+      }
+
+      if (req.method === 'GET' && pathname === '/api/custom-kb') {
+        const kb = loadKnowledge();
+        const { userKbPath } = resolveKbPaths();
+        sendJson(res, 200, {
+          ok: true,
+          path: userKbPath,
+          customKb: loadUserKnowledge(),
+          stats: kb.stats,
+        });
+        return;
+      }
+
+      if (req.method === 'POST' && pathname === '/api/custom-kb') {
+        if (!clientAccess.canEditCustomKb) {
+          sendJson(res, 403, { ok: false, error: '当前已开启局域网来宾只读保护，仅本机可修改定制库' });
+          return;
+        }
+        const body = await readJsonBody(req);
+        try {
+          const updated = mutateUserKnowledge(body.action, body.item);
+          sendJson(res, 200, { ok: true, ...updated });
+        } catch (err) {
+          sendJson(res, 400, { ok: false, error: err.message || '自定义知识库写入失败' });
+        }
+        return;
+      }
+
+      if (req.method === 'POST' && pathname === '/api/lint') {
+        const body = await readJsonBody(req);
+        const text = String(body.text || '');
+        const kb = loadKnowledge();
+        const report = body.clean ? autoCleanSlop(text, kb.antiSlop) : { beforeLint: lintAntiSlop(text, kb.antiSlop) };
+        sendJson(res, 200, { ok: true, ...report });
+        return;
+      }
+
+      if (req.method === 'POST' && pathname === '/api/test-llm') {
+        const body = await readJsonBody(req);
+        try {
+          const result = await testLLMConnection(body.llmConfig || {});
+          sendJson(res, 200, result);
+        } catch (err) {
+          sendJson(res, 400, { ok: false, error: err.message || '连接测试失败' });
+        }
+        return;
+      }
+
+      if (req.method === 'POST' && (pathname === '/api/list-models' || pathname === '/api/get-models')) {
+        const body = await readJsonBody(req);
+        try {
+          const result = await listLLMModels(body.llmConfig || {});
+          sendJson(res, 200, result);
+        } catch (err) {
+          sendJson(res, 400, { ok: false, error: err.message || '获取模型列表失败' });
+        }
+        return;
+      }
+
+      if (req.method === 'GET' || req.method === 'HEAD') {
+        serveStatic(pathname, res);
+        return;
+      }
+
+      sendJson(res, 405, { ok: false, error: 'Method not allowed' });
+    } catch (err) {
+      const status = err.status || 500;
+      sendJson(res, status, { ok: false, error: err.message || '服务器内部错误' });
+    }
+  });
+}
+
+export function listenWithFallback(server, startPort = BASE_PORT, host = HOST, maxTries = 20) {
+  return new Promise((resolve, reject) => {
+    let attempt = 0;
+    function tryListen(port) {
+      const onError = (err) => {
+        if (err.code === 'EADDRINUSE' && attempt < maxTries) {
+          attempt++;
+          tryListen(startPort + attempt);
+        } else {
+          reject(err);
+        }
+      };
+      server.once('error', onError);
+      server.listen({ port, host, exclusive: true }, () => {
+        server.removeListener('error', onError);
+        resolve(port);
+      });
+    }
+    tryListen(startPort);
+  });
+}
+
+const isMain = process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url);
+if (isMain) {
+  const kb = loadKnowledge();
+  const server = createAppServer();
+  listenWithFallback(server, BASE_PORT)
+    .then((port) => {
+      console.log(`Poteto Prompt Studio running:`);
+      console.log(`  Local:   http://127.0.0.1:${port}`);
+      const lans = getLanUrls(port);
+      if (lans.length > 0) {
+        const primary = lans.filter((l) => !l.isVirtual);
+        const others = lans.filter((l) => l.isVirtual);
+        for (const l of primary) console.log(`  LAN:     ${l.url}  (${l.name})`);
+        for (const l of others) console.log(`  Virtual: ${l.url}  (${l.name})`);
+      }
+      console.log(`  Bind:    ${HOST}:${port} (override with HOST=127.0.0.1 or PORT=xxxx)`);
+      console.log(
+        `Loaded knowledge base: ${kb.stats.operators} operators, ${kb.stats.patterns} patterns, ${kb.stats.vocabulary} terms, ${kb.stats.pstackPrinciples}+${kb.stats.laurenPotetoRules} principles`
+      );
+    })
+    .catch((err) => {
+      console.error('Failed to start server:', err);
+      process.exit(1);
+    });
+}

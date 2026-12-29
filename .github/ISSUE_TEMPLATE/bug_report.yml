@@ -1,0 +1,59 @@
+name: Bug report
+description: Report a bug or unexpected behavior in Poteto Prompt Studio
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting a bug! Please do not include API keys or private prompt content in this issue.
+  - type: dropdown
+    id: platform
+    attributes:
+      label: Platform
+      options:
+        - Windows desktop (.exe)
+        - Windows web (npm start / bat)
+        - macOS / Linux web (npm start)
+        - Other
+    validations:
+      required: true
+  - type: dropdown
+    id: engine
+    attributes:
+      label: Engine mode
+      options:
+        - Offline rule engine
+        - LLM API rewrite (OpenAI-compatible / DeepSeek / Ollama)
+        - LLM API rewrite (Anthropic Claude)
+        - LLM API rewrite (Google Gemini)
+        - Other
+    validations:
+      required: true
+  - type: textarea
+    id: description
+    attributes:
+      label: What happened?
+      description: Describe the bug and what you expected to happen.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Open ...
+        2. Click ...
+        3. See error ...
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Version / Commit
+      placeholder: "v1.0.0"
+  - type: input
+    id: node
+    attributes:
+      label: Node.js version (for web mode)
+      placeholder: "e.g. v20.18.0"

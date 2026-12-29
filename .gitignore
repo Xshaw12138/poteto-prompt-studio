@@ -1,0 +1,31 @@
+# Dependencies
+node_modules/
+desktop/node_modules/
+
+# Build artifacts
+desktop/dist/
+desktop/app-bundle/
+desktop/.asar-stage/
+*.exe
+*.asar
+
+# Runtime user data
+app/data/
+
+# Upstream raw mirrors (not redistributed; see sources/manifest.json)
+sources/github/
+sources/poteto-fyi/
+sources/x-and-web/
+
+# Logs and temp files
+*.log
+*.tmp
+npm-debug.log*
+
+# OS and editor files
+.DS_Store
+Thumbs.db
+Desktop.ini
+.vscode/
+.idea/
+*.swp
