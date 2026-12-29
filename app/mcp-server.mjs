@@ -31,6 +31,11 @@ export const MCP_TOOLS = [
           enum: ['zh', 'en', 'bilingual'],
           description: 'Output language for the upgraded prompt (default: en for English input or zh for Chinese input; explicit zh/en/bilingual recommended).',
         },
+        promptType: {
+          type: 'string',
+          enum: ['user', 'system', 'agent_rules'],
+          description: 'Target prompt format: user task prompt (default), reusable system prompt, or concise AGENTS.md/SKILL.md rules.',
+        },
         style: {
           type: 'string',
           enum: ['standard', 'concise', 'strict'],
@@ -216,6 +221,7 @@ export function handleMcpMessage(msg, kb = loadKnowledge()) {
           {
             rawPrompt,
             outputLang,
+            promptType: args.promptType || 'user',
             style: args.style || 'standard',
             domain: args.domain || 'auto',
             trm: args.trm || 'auto',

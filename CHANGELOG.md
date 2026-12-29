@@ -13,7 +13,10 @@ All notable changes to Poteto Prompt Studio are documented in this file.
 - **Manual in-app update check & open-source menu:** unified top-right menu for Web, Demo, and Desktop with manual GitHub Releases check (`GET /api/check-update` & `app/engine/update-checker.mjs`), repository, issues, and download links; also added to the Electron tray menu.
 - **Automated multi-platform Release CI & CSS token audit gate:** `.github/workflows/release.yml` builds Windows, macOS, and Linux artifacts with `SHA256SUMS.txt` on `v*` tags; `npm run audit:css` runs inside CI on Node 20, 22, and 24 (Ubuntu & Windows).
 - **Social preview card & package metadata:** added `docs/social-preview.png` (`1280x640`) and complete license/repository/homepage/bin metadata in `app/package.json` and `desktop/package.json`.
-- **Expanded automated tests:** 40 passing tests covering update checker, preset packs, CLI, MCP server, and static Pages build.
+- **Same-model A/B Live Arena:** run raw and upgraded prompts side by side in parallel against the same configured LLM profile via `POST /api/arena` and `/api/arena-stream`, streaming both replies with latency, token counts, and live Anti-Slop score deltas.
+- **Incremental targeted refinement & version chain (`v1 -> v2 -> v3`):** quick refine chips (`Shorter -30%`, `+ Guardrails`, `To English`/`To Chinese`, `Unslop`, `As System`/`As Rules`) plus custom instructions via `POST /api/refine` and `/api/refine-stream`, with clickable version pills and `vs Raw` / `vs Prev` diff baselines.
+- **Prompt types & `{{variable}}` reusable templates:** switch between User Prompt, System Prompt, and Agent Rules (`AGENTS.md` / `SKILL.md`) across offline engine, LLM engine, CLI (`--type`), and MCP (`promptType`). Automatically preserves `{{variable}}` placeholders and renders a fill-in & **Copy Filled** bar.
+- **Expanded automated tests:** 45 passing tests covering update checker, preset packs, CLI, MCP server, static Pages build, prompt types, `{{variable}}` templates, incremental refinement, and parallel A/B Arena SSE.
 
 ## v1.0.0 - 2026-12-29
 

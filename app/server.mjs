@@ -6,8 +6,17 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { loadKnowledge, loadUserKnowledge, mutateUserKnowledge, resolveKbPaths } from './engine/knowledge-loader.mjs';
 import { lintAntiSlop, autoCleanSlop } from './engine/anti-slop-linter.mjs';
-import { transformOffline } from './engine/offline-engine.mjs';
-import { transformWithLLM, transformWithLLMStream, testLLMConnection, listLLMModels } from './engine/llm-engine.mjs';
+import { transformOffline, refineOffline } from './engine/offline-engine.mjs';
+import {
+  transformWithLLM,
+  transformWithLLMStream,
+  refineWithLLM,
+  refineWithLLMStream,
+  runArenaCompare,
+  runArenaCompareStream,
+  testLLMConnection,
+  listLLMModels,
+} from './engine/llm-engine.mjs';
 import { checkLatestRelease, REPO_URL, RELEASES_URL, ISSUES_URL, DEMO_URL } from './engine/update-checker.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -277,6 +286,147 @@ export function createAppServer({
         } catch (err) {
           if (!closed && err?.name !== 'AbortError') {
             emit('error', { ok: false, error: err.message || '大模型流式调用失败' });
+          }
+        } finally {
+          if (!res.writableEnded) res.end();
+        }
+        return;
+      }
+
+      if (req.method === 'POST' && pathname === '/api/refine') {
+        const body = await readJsonBody(req);
+        const currentPrompt = String(body.currentPrompt || '').trim();
+        const instruction = String(body.instruction || body.presetAction || '').trim();
+        if (!currentPrompt) {
+          sendJson(res, 400, { ok: false, error: '缺少待精修的当前提示词' });
+          return;
+        }
+        if (!instruction) {
+          sendJson(res, 400, { ok: false, error: '请输入定向精修指令' });
+          return;
+        }
+        const kb = loadKnowledge();
+        const mode = body.mode === 'llm' ? 'llm' : 'offline';
+        if (mode === 'llm') {
+          try {
+            const result = await refineWithLLM(body, body.llmConfig || {}, kb);
+            sendJson(res, 200, { ok: true, result });
+          } catch (err) {
+            sendJson(res, 400, { ok: false, error: err.message || '大模型精修失败' });
+          }
+          return;
+        }
+        const result = refineOffline(body, kb);
+        sendJson(res, 200, { ok: true, result });
+        return;
+      }
+
+      if (req.method === 'POST' && pathname === '/api/refine-stream') {
+        const body = await readJsonBody(req);
+        const currentPrompt = String(body.currentPrompt || '').trim();
+        const instruction = String(body.instruction || body.presetAction || '').trim();
+        if (!currentPrompt || !instruction) {
+          sendJson(res, 400, { ok: false, error: '缺少待精修提示词或精修指令' });
+          return;
+        }
+        const kb = loadKnowledge();
+        const mode = body.mode === 'llm' ? 'llm' : 'offline';
+
+        res.writeHead(200, {
+          'Content-Type': 'text/event-stream; charset=utf-8',
+          'Cache-Control': 'no-cache',
+          Connection: 'keep-alive',
+          'X-Accel-Buffering': 'no',
+        });
+
+        const ac = new AbortController();
+        let closed = false;
+        res.on('close', () => {
+          if (!res.writableEnded) {
+            closed = true;
+            ac.abort();
+          }
+        });
+        const emit = (event, data) => {
+          if (closed || res.writableEnded) return;
+          res.write(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`);
+        };
+
+        try {
+          if (mode === 'offline') {
+            emit('status', { stage: 'parsing', model: 'offline' });
+            const result = refineOffline(body, kb);
+            emit('done', { ok: true, result });
+          } else {
+            const result = await refineWithLLMStream(body, body.llmConfig || {}, kb, {
+              signal: ac.signal,
+              onEvent: emit,
+            });
+            emit('done', { ok: true, result });
+          }
+        } catch (err) {
+          if (!closed && err?.name !== 'AbortError') {
+            emit('error', { ok: false, error: err.message || '大模型流式精修失败' });
+          }
+        } finally {
+          if (!res.writableEnded) res.end();
+        }
+        return;
+      }
+
+      if (req.method === 'POST' && pathname === '/api/arena') {
+        const body = await readJsonBody(req);
+        if (!String(body.promptA || '').trim() || !String(body.promptB || '').trim()) {
+          sendJson(res, 400, { ok: false, error: 'A/B 实测需要同时提供原始提示词与升级版提示词' });
+          return;
+        }
+        const kb = loadKnowledge();
+        try {
+          const result = await runArenaCompare(body, body.llmConfig || {}, kb);
+          sendJson(res, 200, result);
+        } catch (err) {
+          sendJson(res, 400, { ok: false, error: err.message || 'A/B 实测失败' });
+        }
+        return;
+      }
+
+      if (req.method === 'POST' && pathname === '/api/arena-stream') {
+        const body = await readJsonBody(req);
+        if (!String(body.promptA || '').trim() || !String(body.promptB || '').trim()) {
+          sendJson(res, 400, { ok: false, error: 'A/B 实测需要同时提供原始提示词与升级版提示词' });
+          return;
+        }
+        const kb = loadKnowledge();
+
+        res.writeHead(200, {
+          'Content-Type': 'text/event-stream; charset=utf-8',
+          'Cache-Control': 'no-cache',
+          Connection: 'keep-alive',
+          'X-Accel-Buffering': 'no',
+        });
+
+        const ac = new AbortController();
+        let closed = false;
+        res.on('close', () => {
+          if (!res.writableEnded) {
+            closed = true;
+            ac.abort();
+          }
+        });
+        const emit = (event, data) => {
+          if (closed || res.writableEnded) return;
+          res.write(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`);
+        };
+
+        try {
+          const result = await runArenaCompareStream(body, body.llmConfig || {}, kb, {
+            signal: ac.signal,
+            onEvent: emit,
+          });
+          emit('done', result);
+        } catch (err) {
+          if (!closed && err?.name !== 'AbortError') {
+            emit('error', { ok: false, error: err.message || 'A/B 并行流式实测失败' });
           }
         } finally {
           if (!res.writableEnded) res.end();

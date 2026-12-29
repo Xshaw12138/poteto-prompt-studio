@@ -65,7 +65,8 @@ Poteto Prompt Studio is a local-first prompt engineering workbench (Windows desk
 - **Zero-Key Offline Rule Engine:** Runs locally in milliseconds without any API key or network call. Backed by 16 symptom diagnostics, 14 transformation operators, 29 bilingual patterns, 24 `pstack` principles, 8 engineering rules, 54 domain terms, and 25 English + 19 Chinese anti-slop banned words with 11 regex checks.
 - **Grounded & Hot-Reloadable Knowledge Base:** Reads `knowledge-base/structured/*.json` directly and reloads on edit with no restart. On the Windows desktop build, placing a `knowledge-base/structured/` folder next to the `.exe` overrides the bundled knowledge base without rebuilding.
 - **Optional LLM Deep Rewrite:** Connects to OpenAI-compatible endpoints (DeepSeek, OpenAI, OpenRouter, local Ollama, relay gateways), Anthropic Claude, and Google Gemini. Supports true SSE streaming, visible reasoning output, token and latency metrics, multiple named profiles, quick profile switching, a rerun comparison popover, context window / max output / reasoning effort controls, gateway fallbacks, and model discovery.
-- **Explainable Diagnostics:** Shows detected symptom badges, applied operators, 5-dimension before/after scores (Intent, Depth, Verification, Anti-Slop, Autonomy Balance), line-level diff comparison, and an optional single product-tradeoff question.
+- **Explainable Diagnostics & Live A/B Arena:** Shows detected symptom badges, applied operators, 5-dimension before/after scores (Intent, Depth, Verification, Anti-Slop, Autonomy Balance), line-level diff comparison (`vs Raw` or `vs Prev`), an optional single product-tradeoff question, and a parallel **Same-Model A/B Live Arena** that runs raw vs upgraded prompts side by side with real Anti-Slop cleanliness scores, latency, and token metrics.
+- **Prompt Types, `{{variable}}` Templates & Targeted Refinement:** Switch between **User Prompt**, **System Prompt**, and **Agent Rules (`AGENTS.md` / `SKILL.md`)**. Placeholders like `{{module}}` are preserved automatically with an instant fill-in and copy bar. Use quick refine chips (`Shorter -30%`, `+ Guardrails`, `To English`, `Unslop`, `As System`) or custom tweaks to build an interactive version chain (`v1 -> v2 -> v3`).
 - **Built-In Anti-Slop Linter & History:** Detects AI-slop phrasing in English and Chinese with inline highlights, provides one-click automated cleanup, and records local transformation history.
 - **Custom Knowledge Base, Preset Packs & Safe LAN Sharing:** Add custom terms, prompt patterns, and banned words that auto-match in offline mode. Import 3 curated starter preset packs (`docs/presets/`: Frontend UI, Backend Perf, Technical Writing) with one click. One-click LAN sharing defaults to read-only knowledge-base edits for remote clients.
 - **Privacy-First Backup:** API keys stay only in local browser/app `localStorage`. The local Node.js server relays API calls solely to bypass browser CORS and never writes keys to disk. Full workspace JSON snapshot export/import automatically redacts API keys.
@@ -214,6 +215,7 @@ node app/cli.mjs upgrade --lang en "Make this export endpoint a bit faster"
 echo "Fix this slow query with minimal changes" | node app/cli.mjs upgrade --json
 
 # Lint or auto-clean AI-slop text (exit 1 on errors in CI with --fail-on-error)
+node app/cli.mjs upgrade --lang en --type system "Audit {{service}} latency"
 node app/cli.mjs lint --clean "Great question! Let us delve into this crucial tool."
 node app/cli.mjs lint --fail-on-error "We must leverage synergy — amazing!"
 
@@ -242,7 +244,7 @@ npm test
 npm run audit:css
 ```
 
-Runs 40 automated tests covering the offline rule engine, anti-slop linter, LLM response/streaming adapters, HTTP server endpoints, update checker, starter preset packs, CLI, MCP stdio server, and static GitHub Pages builder, plus a strict CSS token & inline-style audit.
+Runs 45 automated tests covering the offline rule engine, prompt types & `{{variable}}` templates, incremental refinement, anti-slop linter, LLM response/streaming adapters, parallel A/B Arena SSE, HTTP server endpoints, update checker, starter preset packs, CLI, MCP stdio server, and static GitHub Pages builder, plus a strict CSS token & inline-style audit.
 
 <a id="sponsor"></a>
 ## Sponsor

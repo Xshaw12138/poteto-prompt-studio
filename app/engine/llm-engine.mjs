@@ -1,8 +1,51 @@
-import { diagnosePrompt } from './offline-engine.mjs';
+import { diagnosePrompt, extractTemplateVariables } from './offline-engine.mjs';
 import { lintAntiSlop } from './anti-slop-linter.mjs';
+
+function buildPromptTypeRule(promptType) {
+  if (promptType === 'system') {
+    return 'Format upgradedPrompt as a reusable SYSTEM PROMPT in second-person directive voice (sections: Role & Objective, Operating Principles, Domain Anchors, Hard Guardrails, Output Contract). Do NOT put clarifying questions or first-person handoff requests inside upgradedPrompt; set clarifyingQuestion to null.';
+  }
+  if (promptType === 'agent_rules') {
+    return 'Format upgradedPrompt as ultra-concise AGENTS.md / SKILL.md rules (sections: # Scope, ## Non-Negotiable Invariants, ## Enforce in Structure First, ## Prohibited Patterns, ## Verification). One crisp sentence per rule; delete anything code or types already enforce; set clarifyingQuestion to null.';
+  }
+  return 'Format upgradedPrompt as a direct, copy-pasteable USER TASK prompt.';
+}
+
+function buildRefineSystemPrompt(input, requiredVars) {
+  const langRule =
+    input.outputLang === 'en'
+      ? 'Write upgradedPrompt in crisp English.'
+      : input.outputLang === 'bilingual'
+        ? 'Write upgradedPrompt with both [中文版] and [English Version].'
+        : 'Write upgradedPrompt in concise natural Chinese, keeping exact English technical terms where useful.';
+  const varRule =
+    requiredVars.length > 0
+      ? `Preserve ALL template variable placeholders verbatim: ${requiredVars.map((v) => `{{${v}}}`).join(', ')}.`
+      : 'If any {{variable}} placeholders exist, preserve them verbatim.';
+
+  return `You are a surgical prompt editor grounded in Lauren Tan's (@poteto) engineering methodology.
+Your job: apply ONLY the user's requested refinement to the existing prompt while preserving its proven structure and hard guardrails.
+
+Rules:
+1. Keep edits focused and incremental. Do NOT rewrite from scratch unless asked to change language or prompt type.
+2. ${buildPromptTypeRule(input.promptType || 'user')}
+3. ${langRule}
+4. ${varRule}
+5. Strict anti-slop: ZERO em/en dashes (— or –), ZERO "not just X, but Y", ZERO "不仅…而且…", ZERO decorative emojis, ZERO buzzwords.
+6. Respond with STRICT JSON only:
+{
+  "upgradedPrompt": "string",
+  "upgradedPromptEn": "string",
+  "added": ["short bullet"],
+  "removed": ["short bullet"],
+  "injectedTerms": ["term"],
+  "clarifyingQuestion": null
+}`;
+}
 
 function buildSystemPrompt(diag, input, kb, contextWindowK = 128) {
   const ultraCompact = contextWindowK > 0 && contextWindowK <= 16;
+  const requiredVars = extractTemplateVariables(input?.rawPrompt || '');
   const ops = diag.operatorIds
     .slice(0, ultraCompact ? 2 : diag.operatorIds.length)
     .map((id) => kb.operators.find((o) => o.id === id))
@@ -30,6 +73,10 @@ function buildSystemPrompt(diag, input, kb, contextWindowK = 128) {
       : input.outputLang === 'bilingual'
         ? 'Write upgradedPrompt with both [中文版] and [English Version].'
         : 'Write upgradedPrompt in concise natural Chinese, keeping exact English technical terms where useful.';
+  const varRule =
+    requiredVars.length > 0
+      ? `\n10. Preserve ALL template variable placeholders verbatim: ${requiredVars.map((v) => `{{${v}}}`).join(', ')}.`
+      : '';
 
   return `You are a prompt compiler grounded in Lauren Tan's (@poteto) engineering methodology.
 Your job: rewrite the user's raw prompt into a sharper, deeper, verifiable, directly copy-pasteable prompt.
@@ -42,8 +89,8 @@ Core rules:
 5. Irreversible actions (production DB deletes, deploys, force-push, payments, external messages) MUST keep an explicit human confirmation pause.
 6. Strict anti-slop: ZERO em/en dashes (— or –), ZERO "not just X, but Y", ZERO "不仅…而且…", ZERO decorative emojis, ZERO chatbot openers/closers, ZERO buzzwords (delve, crucial, pivotal, landscape, leverage, utilize, paradigm, flywheel, 赋能, 抓手, 底层逻辑, 范式转移, 降维打击, 生态闭环, 深度剖析).
 7. ${langRule}
-8. Target style: ${input.style || 'standard'} (concise = shortest copyable version; standard = balanced; strict = explicit verification gates and factual separation).
-9. Keep your internal reasoning brief and direct; output the final JSON promptly.
+8. ${buildPromptTypeRule(input.promptType || 'user')}
+9. Target style: ${input.style || 'standard'} (concise = shortest copyable version; standard = balanced; strict = explicit verification gates and factual separation). Keep internal reasoning brief and output JSON promptly.${varRule}
 
 Detected TRM: ${diag.trm} | Domain: ${diag.domain}
 Selected transformation operators:
@@ -490,12 +537,20 @@ function scorePromptGeneric(text, lintResult) {
   return { intent, depth, verification, antiSlop, autonomyBalance, total: Math.round((intent + depth + verification + antiSlop + autonomyBalance) / 5) };
 }
 
-function assembleLLMResult(rawPrompt, diag, parsed, cfg, kb, { reasoningSummary = '', usage = null, elapsedMs = 0 } = {}) {
+function assembleLLMResult(
+  rawPrompt,
+  diag,
+  parsed,
+  cfg,
+  kb,
+  { reasoningSummary = '', usage = null, elapsedMs = 0, promptType = 'user', refinementNote = null } = {}
+) {
   const upgradedPrompt = String(parsed.upgradedPrompt || '').trim();
   if (!upgradedPrompt) {
     throw new Error('模型返回的 upgradedPrompt 为空');
   }
 
+  const normalizedType = promptType === 'system' || promptType === 'agent_rules' ? promptType : 'user';
   const lintBefore = lintAntiSlop(rawPrompt, kb.antiSlop);
   const lintAfter = lintAntiSlop(upgradedPrompt, kb.antiSlop);
 
@@ -509,6 +564,9 @@ function assembleLLMResult(rawPrompt, diag, parsed, cfg, kb, { reasoningSummary 
 
   const out = {
     mode: 'llm',
+    promptType: normalizedType,
+    templateVariables: extractTemplateVariables(upgradedPrompt),
+    ...(refinementNote ? { refinementNote } : {}),
     providerUsed: `${cfg.provider} / ${cfg.model}`,
     diagnosis: {
       symptoms: diag.symptoms.map((s) => ({ id: s.id, label: s.label, en: s.en, desc: s.desc, cue: s.cue })),
@@ -529,7 +587,7 @@ function assembleLLMResult(rawPrompt, diag, parsed, cfg, kb, { reasoningSummary 
       injectedTerms: enrichedTerms,
       principlesApplied: diag.matchedPrinciples.map((p) => ({ id: p.id, title: p.title, zh: p.zh, rule: p.rule })),
     },
-    clarifyingQuestion: parsed.clarifyingQuestion ? String(parsed.clarifyingQuestion) : null,
+    clarifyingQuestion: normalizedType === 'user' && parsed.clarifyingQuestion ? String(parsed.clarifyingQuestion) : null,
     matchedPatterns: diag.matchedPatterns.map((p) => ({ id: p.id, title: p.title, category: p.category, pro_prompt_zh: p.pro_prompt_zh })),
     lint: {
       before: lintBefore,
@@ -634,28 +692,26 @@ export async function transformWithLLM(input, llmConfig, kb) {
   const startedAt = Date.now();
   const { content: rawReply, usage } = await callProvider(cfg, systemPrompt, userMessage, null, { jsonMode: true, timeoutMs: 120000 });
   const parsed = parseLLMRewrite(rawReply);
-  return assembleLLMResult(rawPrompt, diag, parsed, cfg, kb, { usage, elapsedMs: Date.now() - startedAt });
+  return assembleLLMResult(rawPrompt, diag, parsed, cfg, kb, {
+    usage,
+    elapsedMs: Date.now() - startedAt,
+    promptType: input?.promptType || 'user',
+  });
 }
 
-export async function transformWithLLMStream(input, llmConfig, kb, { onEvent = () => {}, signal: externalSignal } = {}) {
-  const cfg = normalizeProvider(llmConfig);
-  const rawPrompt = String(input?.rawPrompt || '').trim();
-  const diag = diagnosePrompt(rawPrompt, input, kb);
-  const systemPrompt = buildSystemPrompt(diag, input, kb, cfg.contextWindowK);
-  const userMessage = `Raw user prompt:\n${rawPrompt}${input?.extraContext ? `\n\nExtra context:\n${input.extraContext}` : ''}`;
-
-  if (cfg.contextWindowK > 0) {
-    const estTokens = Math.ceil((systemPrompt.length + userMessage.length) / 2.2);
-    const limitTokens = cfg.contextWindowK * 1024;
-    if (estTokens > limitTokens) {
-      throw new Error(`当前输入估算约 ${estTokens} tokens，超出所选上下文窗口 ${cfg.contextWindowK}K (${limitTokens} tokens)。请在设置中调大「上下文窗口 (K)」或精简输入内容。`);
-    }
-  }
-
-  const startedAt = Date.now();
-  onEvent('status', { stage: 'connecting', model: cfg.model, provider: cfg.provider });
-  const combinedSignal = combineSignals(180000, externalSignal);
-  const effectiveMaxTokens = cfg.maxOutputK > 0 ? Math.round(cfg.maxOutputK * 1024) : null;
+async function streamProviderCompletion(
+  cfg,
+  systemPrompt,
+  userMessage,
+  { onEvent = () => {}, signal: externalSignal = null, maxTokensOverride = null, jsonMode = true, timeoutMs = 180000, allowReasoningOnly = false } = {}
+) {
+  const combinedSignal = combineSignals(timeoutMs, externalSignal);
+  const effectiveMaxTokens =
+    maxTokensOverride !== null && maxTokensOverride !== undefined
+      ? maxTokensOverride
+      : cfg.maxOutputK > 0
+        ? Math.round(cfg.maxOutputK * 1024)
+        : null;
   const emitter = createStreamEmitter(onEvent);
   let usage = null;
 
@@ -726,13 +782,7 @@ export async function transformWithLLMStream(input, llmConfig, kb, { onEvent = (
       usage = normalizeUsage(body.usage);
     }
 
-    onEvent('status', { stage: 'parsing' });
-    const parsed = parseLLMRewrite(emitter.getContent());
-    return assembleLLMResult(rawPrompt, diag, parsed, cfg, kb, {
-      reasoningSummary: emitter.getReasoning().trim().slice(0, 6000),
-      usage,
-      elapsedMs: Date.now() - startedAt,
-    });
+    return { content: emitter.getContent(), reasoning: emitter.getReasoning(), usage };
   }
 
   // 2. Gemini SSE Streaming (:streamGenerateContent?alt=sse)
@@ -796,16 +846,10 @@ export async function transformWithLLMStream(input, llmConfig, kb, { onEvent = (
       emitter.flush(true);
     }
 
-    onEvent('status', { stage: 'parsing' });
-    const parsed = parseLLMRewrite(emitter.getContent());
-    return assembleLLMResult(rawPrompt, diag, parsed, cfg, kb, {
-      reasoningSummary: emitter.getReasoning().trim().slice(0, 6000),
-      usage,
-      elapsedMs: Date.now() - startedAt,
-    });
+    return { content: emitter.getContent(), reasoning: emitter.getReasoning(), usage };
   }
 
-  // 3. OpenAI-compatible SSE Streaming (with 4-step fallback chain for gateway quirks)
+  // 3. OpenAI-compatible SSE Streaming (with fallback chain for gateway quirks)
   const headers = { 'Content-Type': 'application/json' };
   if (cfg.apiKey) headers.Authorization = `Bearer ${cfg.apiKey}`;
   const url = `${cfg.baseUrl}/chat/completions`;
@@ -832,21 +876,17 @@ export async function transformWithLLMStream(input, llmConfig, kb, { onEvent = (
       signal: combinedSignal,
     });
 
-  // Attempt 1: json_object + stream_options.include_usage
-  let res = await doPost({
-    ...payload,
-    response_format: { type: 'json_object' },
-    stream_options: { include_usage: true },
-  });
-  // Attempt 2: drop stream_options while keeping json_object
+  let res = await doPost(
+    jsonMode
+      ? { ...payload, response_format: { type: 'json_object' }, stream_options: { include_usage: true } }
+      : { ...payload, stream_options: { include_usage: true } }
+  );
   if (!res.ok && (res.status === 400 || res.status === 422)) {
-    res = await doPost({ ...payload, response_format: { type: 'json_object' } });
+    res = await doPost(jsonMode ? { ...payload, response_format: { type: 'json_object' } } : payload);
   }
-  // Attempt 3: drop response_format too
-  if (!res.ok && (res.status === 400 || res.status === 422)) {
+  if (jsonMode && !res.ok && (res.status === 400 || res.status === 422)) {
     res = await doPost(payload);
   }
-  // Attempt 4: drop reasoning_effort if unsupported
   if (!res.ok && payload.reasoning_effort && (res.status === 400 || res.status === 422)) {
     const withoutEffort = { ...payload };
     delete withoutEffort.reasoning_effort;
@@ -876,7 +916,6 @@ export async function transformWithLLMStream(input, llmConfig, kb, { onEvent = (
       if (!dataStr || dataStr === '[DONE]') return;
       try {
         const chunk = JSON.parse(dataStr);
-        // Extract usage BEFORE checking choices because final usage chunk often has choices: []
         if (chunk.usage) usage = normalizeUsage(chunk.usage) || usage;
         const choice = chunk.choices?.[0];
         if (!choice) return;
@@ -892,24 +931,187 @@ export async function transformWithLLMStream(input, llmConfig, kb, { onEvent = (
     });
     emitter.flush(true);
 
-    if (!emitter.getContent().trim() && emitter.getReasoning().trim()) {
+    if (!emitter.getContent().trim() && emitter.getReasoning().trim() && !allowReasoningOnly) {
       throw new Error(`模型思考 token 占满输出，未生成最终结果 [${url} · model=${cfg.model} · finish_reason=${finishReason || 'unknown'}]`);
     }
   } else {
     const rawText = await res.text();
-    const parsedResp = parseOpenAIResponse(rawText, url, cfg.model, { allowReasoningOnly: false });
+    const parsedResp = parseOpenAIResponse(rawText, url, cfg.model, { allowReasoningOnly });
     usage = parsedResp.usage || usage;
     emitter.addContent(parsedResp.content);
     emitter.flush(true);
   }
 
+  return { content: emitter.getContent(), reasoning: emitter.getReasoning(), usage };
+}
+
+export async function transformWithLLMStream(input, llmConfig, kb, { onEvent = () => {}, signal: externalSignal } = {}) {
+  const cfg = normalizeProvider(llmConfig);
+  const rawPrompt = String(input?.rawPrompt || '').trim();
+  const diag = diagnosePrompt(rawPrompt, input, kb);
+  const systemPrompt = buildSystemPrompt(diag, input, kb, cfg.contextWindowK);
+  const userMessage = `Raw user prompt:\n${rawPrompt}${input?.extraContext ? `\n\nExtra context:\n${input.extraContext}` : ''}`;
+
+  if (cfg.contextWindowK > 0) {
+    const estTokens = Math.ceil((systemPrompt.length + userMessage.length) / 2.2);
+    const limitTokens = cfg.contextWindowK * 1024;
+    if (estTokens > limitTokens) {
+      throw new Error(`当前输入估算约 ${estTokens} tokens，超出所选上下文窗口 ${cfg.contextWindowK}K (${limitTokens} tokens)。请在设置中调大「上下文窗口 (K)」或精简输入内容。`);
+    }
+  }
+
+  const startedAt = Date.now();
+  onEvent('status', { stage: 'connecting', model: cfg.model, provider: cfg.provider });
+  const { content, reasoning, usage } = await streamProviderCompletion(cfg, systemPrompt, userMessage, {
+    onEvent,
+    signal: externalSignal,
+    jsonMode: true,
+    timeoutMs: 180000,
+  });
+
   onEvent('status', { stage: 'parsing' });
-  const parsed = parseLLMRewrite(emitter.getContent());
+  const parsed = parseLLMRewrite(content);
   return assembleLLMResult(rawPrompt, diag, parsed, cfg, kb, {
-    reasoningSummary: emitter.getReasoning().trim().slice(0, 6000),
+    reasoningSummary: reasoning.trim().slice(0, 6000),
     usage,
     elapsedMs: Date.now() - startedAt,
+    promptType: input?.promptType || 'user',
   });
+}
+
+export async function refineWithLLM(input, llmConfig, kb) {
+  const cfg = normalizeProvider(llmConfig);
+  const currentPrompt = String(input?.currentPrompt || '').trim();
+  const rawPrompt = String(input?.rawPrompt || currentPrompt).trim();
+  const instruction = String(input?.instruction || input?.presetAction || '').trim();
+  if (!currentPrompt || !instruction) {
+    throw new Error('缺少当前提示词或精修指令');
+  }
+  const requiredVars = [...new Set([...extractTemplateVariables(rawPrompt), ...extractTemplateVariables(currentPrompt)])];
+  const systemPrompt = buildRefineSystemPrompt(input, requiredVars);
+  const userMessage = `Current prompt:\n${currentPrompt}\n\nRequested refinement:\n${instruction}`;
+  const diag = diagnosePrompt(rawPrompt, input, kb);
+  const startedAt = Date.now();
+  const { content: rawReply, usage } = await callProvider(cfg, systemPrompt, userMessage, null, { jsonMode: true, timeoutMs: 120000 });
+  const parsed = parseLLMRewrite(rawReply);
+  return assembleLLMResult(currentPrompt, diag, parsed, cfg, kb, {
+    usage,
+    elapsedMs: Date.now() - startedAt,
+    promptType: input?.promptType || 'user',
+    refinementNote: instruction,
+  });
+}
+
+export async function refineWithLLMStream(input, llmConfig, kb, { onEvent = () => {}, signal: externalSignal } = {}) {
+  const cfg = normalizeProvider(llmConfig);
+  const currentPrompt = String(input?.currentPrompt || '').trim();
+  const rawPrompt = String(input?.rawPrompt || currentPrompt).trim();
+  const instruction = String(input?.instruction || input?.presetAction || '').trim();
+  if (!currentPrompt || !instruction) {
+    throw new Error('缺少当前提示词或精修指令');
+  }
+  const requiredVars = [...new Set([...extractTemplateVariables(rawPrompt), ...extractTemplateVariables(currentPrompt)])];
+  const systemPrompt = buildRefineSystemPrompt(input, requiredVars);
+  const userMessage = `Current prompt:\n${currentPrompt}\n\nRequested refinement:\n${instruction}`;
+  const diag = diagnosePrompt(rawPrompt, input, kb);
+  const startedAt = Date.now();
+  onEvent('status', { stage: 'connecting', model: cfg.model, provider: cfg.provider });
+  const { content, reasoning, usage } = await streamProviderCompletion(cfg, systemPrompt, userMessage, {
+    onEvent,
+    signal: externalSignal,
+    jsonMode: true,
+    timeoutMs: 180000,
+  });
+  onEvent('status', { stage: 'parsing' });
+  const parsed = parseLLMRewrite(content);
+  return assembleLLMResult(currentPrompt, diag, parsed, cfg, kb, {
+    reasoningSummary: reasoning.trim().slice(0, 6000),
+    usage,
+    elapsedMs: Date.now() - startedAt,
+    promptType: input?.promptType || 'user',
+    refinementNote: instruction,
+  });
+}
+
+function resolveArenaMessages(promptText, testInput, promptType) {
+  if (promptType === 'system' || promptType === 'agent_rules') {
+    const fallbackTask = /[\u4e00-\u9fff]/.test(promptText)
+      ? '请针对当前任务给出一个简洁、可直接执行的方案与验证步骤。'
+      : 'Provide a concise, actionable plan and concrete verification steps for this task.';
+    return {
+      systemPrompt: promptText,
+      userMessage: String(testInput || '').trim() || fallbackTask,
+    };
+  }
+  return {
+    systemPrompt: 'You are a helpful, direct assistant. Answer the user request plainly without filler.',
+    userMessage: promptText,
+  };
+}
+
+export async function runArenaCompareStream(input, llmConfig, kb, { onEvent = () => {}, signal: externalSignal } = {}) {
+  const cfg = normalizeProvider(llmConfig);
+  const promptA = String(input?.promptA || '').trim();
+  const promptB = String(input?.promptB || '').trim();
+  const promptType = input?.promptType === 'system' || input?.promptType === 'agent_rules' ? input.promptType : 'user';
+  const testInput = String(input?.testInput || '').trim();
+
+  if (!promptA || !promptB) {
+    throw new Error('A/B 对比需要同时提供原始提示词和升级版提示词');
+  }
+
+  const runSide = async (side, promptText) => {
+    const startedAt = Date.now();
+    onEvent('side_status', { side, stage: 'connecting', model: cfg.model });
+    const { systemPrompt, userMessage } = resolveArenaMessages(promptText, testInput, promptType);
+    try {
+      const { content, reasoning, usage } = await streamProviderCompletion(cfg, systemPrompt, userMessage, {
+        signal: externalSignal,
+        jsonMode: false,
+        timeoutMs: 180000,
+        allowReasoningOnly: true,
+        onEvent: (ev, data) => {
+          if (ev === 'reasoning') onEvent('side_reasoning', { side, ...data });
+          else if (ev === 'content') onEvent('side_content', { side, ...data });
+        },
+      });
+      const result = {
+        side,
+        ok: true,
+        content: content.trim(),
+        reasoning: reasoning.trim().slice(0, 4000),
+        metrics: {
+          elapsedMs: Math.max(1, Date.now() - startedAt),
+          ...(usage ? { usage } : {}),
+        },
+        lint: lintAntiSlop(content, kb.antiSlop),
+      };
+      onEvent('side_done', result);
+      return result;
+    } catch (err) {
+      const fail = {
+        side,
+        ok: false,
+        error: err?.message || String(err),
+        metrics: { elapsedMs: Math.max(1, Date.now() - startedAt) },
+      };
+      onEvent('side_error', fail);
+      return fail;
+    }
+  };
+
+  const [a, b] = await Promise.all([runSide('a', promptA), runSide('b', promptB)]);
+  return {
+    ok: true,
+    providerUsed: `${cfg.provider} / ${cfg.model}`,
+    promptType,
+    a,
+    b,
+  };
+}
+
+export async function runArenaCompare(input, llmConfig, kb) {
+  return runArenaCompareStream(input, llmConfig, kb, { onEvent: () => {} });
 }
 
 export async function testLLMConnection(llmConfig) {

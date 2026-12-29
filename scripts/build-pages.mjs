@@ -42,7 +42,7 @@ function readJson(p) {
 }
 
 function buildDemoEntrySource() {
-  return `import { transformOffline } from './engine/offline-engine.mjs';
+  return `import { transformOffline, refineOffline } from './engine/offline-engine.mjs';
 import { lintAntiSlop, autoCleanSlop } from './engine/anti-slop-linter.mjs';
 import { checkLatestRelease, REPO_URL, RELEASES_URL, ISSUES_URL, DEMO_URL } from './engine/update-checker.mjs';
 
@@ -326,6 +326,32 @@ async function bootDemo() {
         status: 200,
         headers: { 'Content-Type': 'text/event-stream; charset=utf-8' },
       });
+    }
+
+    if (method === 'POST' && pathname === '/api/refine') {
+      const currentPrompt = String(body.currentPrompt || '').trim();
+      const instruction = String(body.instruction || body.presetAction || '').trim();
+      if (!currentPrompt || !instruction) return jsonResponse({ ok: false, error: 'Prompt and instruction are required' }, 400);
+      const kb = buildKnowledgeView(bundle);
+      const result = refineOffline({ ...body, mode: 'offline' }, kb);
+      return jsonResponse({ ok: true, result });
+    }
+
+    if (method === 'POST' && pathname === '/api/refine-stream') {
+      const currentPrompt = String(body.currentPrompt || '').trim();
+      const instruction = String(body.instruction || body.presetAction || '').trim();
+      if (!currentPrompt || !instruction) return jsonResponse({ ok: false, error: 'Prompt and instruction are required' }, 400);
+      const kb = buildKnowledgeView(bundle);
+      const result = refineOffline({ ...body, mode: 'offline' }, kb);
+      const sse = 'event: done\\ndata: ' + JSON.stringify({ ok: true, result }) + '\\n\\n';
+      return new Response(sse, {
+        status: 200,
+        headers: { 'Content-Type': 'text/event-stream; charset=utf-8' },
+      });
+    }
+
+    if (method === 'POST' && (pathname === '/api/arena' || pathname === '/api/arena-stream')) {
+      return jsonResponse({ ok: false, error: llmUnavailableMsg }, 400);
     }
 
     if (method === 'POST' && pathname === '/api/lint') {

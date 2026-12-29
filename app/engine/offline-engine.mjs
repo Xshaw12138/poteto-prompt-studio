@@ -673,20 +673,239 @@ function buildClarifyingQuestion(diag) {
   return null;
 }
 
+const TEMPLATE_VAR_RE = /\{\{\s*([A-Za-z0-9_\u4e00-\u9fff-]+)\s*\}\}/g;
+
+export function extractTemplateVariables(text) {
+  const input = String(text || '');
+  const seen = new Set();
+  const vars = [];
+  TEMPLATE_VAR_RE.lastIndex = 0;
+  let m;
+  while ((m = TEMPLATE_VAR_RE.exec(input)) !== null) {
+    const name = m[1].trim();
+    if (!name || seen.has(name)) continue;
+    seen.add(name);
+    vars.push(name);
+  }
+  return vars;
+}
+
+export function applyTemplateVariables(text, values = {}) {
+  const map = values && typeof values === 'object' ? values : {};
+  return String(text || '').replace(TEMPLATE_VAR_RE, (full, rawName) => {
+    const name = String(rawName || '').trim();
+    if (!Object.prototype.hasOwnProperty.call(map, name)) return full;
+    const val = map[name];
+    return val === undefined || val === null || String(val) === '' ? full : String(val);
+  });
+}
+
+function normalizePromptType(value) {
+  if (value === 'system' || value === 'agent_rules') return value;
+  return 'user';
+}
+
+function ensurePreservedVariables(text, requiredVars, lang = 'zh') {
+  if (!Array.isArray(requiredVars) || requiredVars.length === 0) return text;
+  const present = new Set(extractTemplateVariables(text));
+  const missing = requiredVars.filter((v) => !present.has(v));
+  if (missing.length === 0) return text;
+  const placeholders = missing.map((v) => `{{${v}}}`).join('、');
+  const note =
+    lang === 'en'
+      ? `Template inputs (keep verbatim): ${missing.map((v) => `{{${v}}}`).join(', ')}.`
+      : `模板占位变量（调用时替换）：${placeholders}。`;
+  return `${String(text || '').trim()}\n\n${note}`;
+}
+
+function buildSystemPromptZh(core, extraContext, extractedGuess, diag, style) {
+  const terms = (diag.matchedTerms || []).slice(0, 4);
+  const ops = new Set(diag.operatorIds);
+  const sections = [];
+  const added = ['结构化为可直接复用的 System Prompt（第二人称指令视角）'];
+
+  const cleanCore = String(core || '').replace(/[。.!?！？]+$/, '');
+  sections.push(`角色与目标：\n你是专注于以下任务的工程助手：${cleanCore}。${extraContext ? `\n背景与上下文：${extraContext}` : ''}`);
+
+  const principles = [
+    '先查证一手输入与现状（代码、日志、测试、原始数据），不要基于未验证假设直接下结论。',
+    '做深不做大：优先根因修复与可验证结论，不擅自扩写无关功能或客套话。',
+  ];
+  if (ops.has('delusional-100x')) {
+    principles.push('面对性能或架构指标时先采基线；若遇到真实物理或算法上限，用实测数据证明上限而不是虚构数字。');
+    added.push('写入基线优先与物理上限原则');
+  }
+  if (ops.has('root-cause-over-bandaid')) {
+    principles.push('禁止打临时补丁或吞掉异常，追踪调用链到首个出错点并验证根因。');
+    if (extractedGuess) principles.push(`把「${extractedGuess}」视为待证假设，先用证据核实或证伪。`);
+    added.push('写入根因纪律与假设降级规则');
+  }
+  if (ops.has('environment-hardening')) {
+    principles.push('重复犯错优先下沉到类型、Lint、测试或结构约束，而非口头提醒。');
+  }
+  sections.push(`核心工作准则：\n${principles.map((p, i) => `${i + 1}. ${p}`).join('\n')}`);
+
+  if (terms.length > 0) {
+    sections.push(`领域术语锚点：\n使用以下精确概念对齐判断：${terms.map((t) => (t.zh ? `${t.term}（${t.zh}）` : t.term)).join('、')}。`);
+    added.push(`锚定领域术语（${terms.length} 个）`);
+  }
+
+  const guardrails = [
+    '保持现有公开接口契约与既有测试只读，除非指令明确要求修改。',
+    '严禁虚构命令输出、指标或不存在的 API；缺少关键上下文时用 `[待填: ...]` 标出。',
+  ];
+  if (diag.hasIrreversible) {
+    guardrails.push('涉及生产数据、部署、force-push、付款或对外发送前，必须先展示影响面与回滚方案并暂停等待人工确认。');
+    added.push('保留不可逆操作确认红线');
+  }
+  sections.push(`硬护栏与边界：\n${guardrails.map((g) => `- ${g}`).join('\n')}`);
+
+  const outRules = [
+    '使用简洁直接的陈述句，禁止破折号串联、排比套话、装腔词与装饰 emoji。',
+    style === 'strict'
+      ? '每条结论都标注对应的实测命令/输出证据，并明确区分事实、推断与未验证项。'
+      : '先给结论或交付物，再附关键证据、改动摘要与未验证风险。',
+  ];
+  sections.push(`输出规范：\n${outRules.map((r) => `- ${r}`).join('\n')}`);
+
+  return { text: sections.join('\n\n'), added, injectedTerms: terms };
+}
+
+function buildSystemPromptEn(core, extraContext, extractedGuess, diag, style) {
+  const terms = (diag.matchedTerms || []).slice(0, 4);
+  const ops = new Set(diag.operatorIds);
+  const sections = [];
+
+  const cleanCore = String(core || '').replace(/[。.!?！？]+$/, '');
+  sections.push(`Role & Objective:\nAct as a direct, empirical specialist focused on: ${cleanCore}.${extraContext ? `\nContext: ${extraContext}` : ''}`);
+
+  const principles = [
+    'Inspect primary materials (code, logs, tests, raw data) before forming conclusions.',
+    'Go deeper, not bigger: prioritize root-cause fixes and concrete proof over unrelated additions.',
+  ];
+  if (ops.has('delusional-100x')) {
+    principles.push('Measure a baseline first; if a real physical or algorithmic ceiling blocks the target, prove it with data instead of fabricating numbers.');
+  }
+  if (ops.has('root-cause-over-bandaid')) {
+    principles.push('Never apply bandaids or swallow errors. Trace to the first point of failure and verify the root cause.');
+    if (extractedGuess) principles.push(`Treat "${extractedGuess}" as an unverified hypothesis until proven.`);
+  }
+  sections.push(`Operating Principles:\n${principles.map((p, i) => `${i + 1}. ${p}`).join('\n')}`);
+
+  if (terms.length > 0) {
+    sections.push(`Domain Anchors:\nAnchor decisions with exact domain terms: ${terms.map((t) => t.term).join(', ')}.`);
+  }
+
+  const guardrails = [
+    'Keep public contracts and existing tests read-only unless explicitly instructed otherwise.',
+    'Never fabricate commands, outputs, or metrics. Mark missing inputs with [TODO: ...].',
+  ];
+  if (diag.hasIrreversible) {
+    guardrails.push('Pause for explicit human approval before irreversible actions (production data, deploys, force-push, payments, external messages).');
+  }
+  sections.push(`Hard Guardrails:\n${guardrails.map((g) => `- ${g}`).join('\n')}`);
+
+  sections.push(
+    `Output Contract:\n- Use short, direct declarative sentences with zero em dashes, buzzwords, or decorative emojis.\n- ${
+      style === 'strict'
+        ? 'Map every claim to concrete command output or artifacts, separating facts, hypotheses, and unverified gaps.'
+        : 'Lead with the conclusion or deliverable, followed by evidence and any unverified risks.'
+    }`
+  );
+
+  return sections.join('\n\n');
+}
+
+function buildAgentRulesZh(core, extraContext, diag, style) {
+  const terms = (diag.matchedTerms || []).slice(0, 3);
+  const added = ['重构为精简 AGENTS.md / SKILL.md 规则格式（减去重复废话）'];
+  const sections = [];
+
+  sections.push(`# 规则范围\n适用任务：${core}${extraContext ? `\n背景约束：${extraContext}` : ''}`);
+  const invariants = [
+    '改动前先读现有代码与测试；公开契约不变，既有测试默认只读。',
+    '所有结论必须附真实运行输出，严禁虚构指标或跳过失败检查。',
+  ];
+  if (diag.hasIrreversible) {
+    invariants.push('不可逆操作（生产数据、部署、force-push、对外发送）必须先暂停并附回滚方案。');
+    added.push('保留不可逆操作安全刹车');
+  }
+  sections.push(`## 不可违背不变量\n${invariants.map((i) => `- ${i}`).join('\n')}`);
+
+  sections.push(
+    `## 结构化优先\n- 重复出现的错误优先下沉为类型、Lint、测试或 CI 门禁，再删掉冗余文字说明。\n- 只保留机器无法自动检查的判断规则，每条控制在 1 句话。${
+      terms.length ? `\n- 核心术语：${terms.map((t) => (t.zh ? `${t.term}（${t.zh}）` : t.term)).join('、')}。` : ''
+    }`
+  );
+
+  sections.push(
+    `## 禁止反模式\n- 禁止 try/catch 吞报错、临时跳过检查或大段铺垫套话。\n- 禁止复制粘贴代码已表达清楚的事实性描述。`
+  );
+
+  sections.push(
+    `## 验证入口\n- 改动完成后运行仓库既有测试命令（\`[待填: 验证命令]\`），汇报通过数、失败项与未验证范围。${
+      style === 'strict' ? '\n- 每次规则新增必须证明能拦截 1 个真实历史错误。' : ''
+    }`
+  );
+
+  return { text: sections.join('\n\n'), added, injectedTerms: terms };
+}
+
+function buildAgentRulesEn(core, extraContext, diag, style) {
+  const terms = (diag.matchedTerms || []).slice(0, 3);
+  const invariants = [
+    'Read existing code and tests before editing; keep public contracts intact and existing tests read-only by default.',
+    'Back every claim with actual command output. Never fabricate metrics or skip failing checks.',
+  ];
+  if (diag.hasIrreversible) {
+    invariants.push('Pause with impact summary and rollback plan before irreversible actions (prod data, deploys, force-push, external messages).');
+  }
+  const sections = [
+    `# Scope\nApplies to: ${core}${extraContext ? `\nConstraints: ${extraContext}` : ''}`,
+    `## Non-Negotiable Invariants\n${invariants.map((i) => `- ${i}`).join('\n')}`,
+    `## Enforce in Structure First\n- Encode recurring mistakes in types, lint rules, tests, or CI gates, then delete redundant prose.\n- Keep only rules a machine cannot check, one sentence each.${
+      terms.length ? `\n- Key terms: ${terms.map((t) => t.term).join(', ')}.` : ''
+    }`,
+    `## Prohibited Patterns\n- No swallowing errors, silencing checks, or filler commentary.\n- Do not restate facts already enforced by code or types.`,
+    `## Verification\n- Run the repository verification command ([TODO: test command]) and report exact pass/fail counts and unverified scope.${
+      style === 'strict' ? '\n- Every added rule must prove it catches a real past mistake.' : ''
+    }`,
+  ];
+  return sections.join('\n\n');
+}
+
 export function transformOffline(input, kb) {
   const startedAt = Date.now();
   const rawPrompt = String(input?.rawPrompt || '').trim();
   const outputLang = input?.outputLang || 'zh';
   const style = input?.style || 'standard';
+  const promptType = normalizePromptType(input?.promptType);
   const extraContext = String(input?.extraContext || '').trim();
+  const templateVariables = extractTemplateVariables(rawPrompt);
 
   const diag = diagnosePrompt(rawPrompt, input, kb);
   const removedLog = [];
   const { core, extractedGuess } = stripAndExtractCoreGoal(rawPrompt, diag.operatorIds, removedLog);
 
-  const zhBuilt = buildZhPrompt(core, extraContext, extractedGuess, diag, style, kb);
-  const enPrompt = buildEnPrompt(core, extraContext, extractedGuess, diag, style);
+  let zhBuilt;
+  let enPrompt;
+  if (promptType === 'system') {
+    zhBuilt = buildSystemPromptZh(core, extraContext, extractedGuess, diag, style);
+    enPrompt = buildSystemPromptEn(core, extraContext, extractedGuess, diag, style);
+  } else if (promptType === 'agent_rules') {
+    zhBuilt = buildAgentRulesZh(core, extraContext, diag, style);
+    enPrompt = buildAgentRulesEn(core, extraContext, diag, style);
+  } else {
+    zhBuilt = buildZhPrompt(core, extraContext, extractedGuess, diag, style, kb);
+    enPrompt = buildEnPrompt(core, extraContext, extractedGuess, diag, style);
+  }
 
+  zhBuilt.text = ensurePreservedVariables(zhBuilt.text, templateVariables, 'zh');
+  enPrompt = ensurePreservedVariables(enPrompt, templateVariables, 'en');
+
+  if (templateVariables.length > 0) {
+    zhBuilt.added.push(`保留并保护模板变量：${templateVariables.map((v) => `{{${v}}}`).join('、')}`);
+  }
   if (removedLog.length === 0) {
     removedLog.push('已跳过无信息增量的客套话与多余步骤约束');
   }
@@ -711,6 +930,8 @@ export function transformOffline(input, kb) {
 
   return {
     mode: 'offline',
+    promptType,
+    templateVariables,
     diagnosis: {
       symptoms: diag.symptoms.map((s) => ({ id: s.id, label: s.label, en: s.en, desc: s.desc, cue: s.cue })),
       domain: diag.domain,
@@ -738,7 +959,196 @@ export function transformOffline(input, kb) {
         rule: p.rule,
       })),
     },
-    clarifyingQuestion: buildClarifyingQuestion(diag),
+    clarifyingQuestion: promptType === 'user' ? buildClarifyingQuestion(diag) : null,
+    matchedPatterns: diag.matchedPatterns.map((p) => ({
+      id: p.id,
+      title: p.title,
+      category: p.category,
+      pro_prompt_zh: p.pro_prompt_zh,
+    })),
+    lint: {
+      before: lintBefore,
+      after: lintAfter,
+    },
+    scores: {
+      before: scoresBefore,
+      after: scoresAfter,
+    },
+    metrics: {
+      elapsedMs: Math.max(1, Date.now() - startedAt),
+    },
+  };
+}
+
+function detectRefineIntent(presetAction, instruction) {
+  const act = String(presetAction || '').trim().toLowerCase();
+  if (act && ['shorter', 'guardrails', 'unslop', 'to_en', 'to_zh', 'to_system', 'to_rules'].includes(act)) {
+    return act;
+  }
+  const s = String(instruction || '').trim();
+  if (/压缩|精简|缩短|简短|shorter|concise|brief|tighter/i.test(s)) return 'shorter';
+  if (/护栏|约束|红线|guardrail|invariant|safety|边界/i.test(s)) return 'guardrails';
+  if (/去味|去\s*ai|unslop|clean|套话/i.test(s)) return 'unslop';
+  if (/转(?:成|为)?\s*英|英文版|\benglish\b|\bto\s+en\b/i.test(s)) return 'to_en';
+  if (/转(?:成|为)?\s*中|中文版|\bchinese\b|\bto\s+zh\b/i.test(s)) return 'to_zh';
+  if (/system\s*prompt|系统指令|系统提示/i.test(s)) return 'to_system';
+  if (/agents\.md|skill\.md|规则文档/i.test(s)) return 'to_rules';
+  return 'custom';
+}
+
+function compactPromptText(text) {
+  const lines = String(text || '')
+    .split(/\n+/)
+    .map((l) => l.trim())
+    .filter(Boolean)
+    .map((l) =>
+      l
+        .replace(/（(?:[^（）]{16,})）/g, '')
+        .replace(/若存在更贴切的专业词[^。]*。/g, '')
+        .replace(/\s{2,}/g, ' ')
+        .trim()
+    )
+    .filter(Boolean);
+
+  if (lines.length <= 2) return lines.join('\n\n');
+  const trimmed = [];
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i];
+    if (line.length > 260 && i > 0 && i < lines.length - 1) {
+      const firstSent = line.match(/^.+?[。.!?](?:\s|$)/);
+      trimmed.push(firstSent ? firstSent[0].trim() : line.slice(0, 220).trim());
+    } else {
+      trimmed.push(line);
+    }
+  }
+  return trimmed.join('\n\n');
+}
+
+export function refineOffline(input, kb) {
+  const startedAt = Date.now();
+  const currentPrompt = String(input?.currentPrompt || '').trim();
+  const rawPrompt = String(input?.rawPrompt || currentPrompt).trim();
+  const instruction = String(input?.instruction || '').trim();
+  const presetAction = String(input?.presetAction || '').trim();
+  let promptType = normalizePromptType(input?.promptType);
+  let outputLang = input?.outputLang || (/[\u4e00-\u9fff]/.test(currentPrompt) ? 'zh' : 'en');
+  const style = input?.style || 'standard';
+
+  const requiredVars = [...new Set([...extractTemplateVariables(rawPrompt), ...extractTemplateVariables(currentPrompt)])];
+  const intent = detectRefineIntent(presetAction, instruction);
+  const added = [];
+  const removed = [];
+  let nextText = currentPrompt;
+  let note = instruction || presetAction || 'refined';
+
+  if (intent === 'to_en') {
+    outputLang = 'en';
+    const rebuilt = transformOffline({ ...input, rawPrompt, outputLang: 'en', promptType, style }, kb);
+    nextText = rebuilt.upgradedPrompt;
+    added.push('转换为精炼英文表达（保留约束与占位变量）');
+    note = instruction || 'To English';
+  } else if (intent === 'to_zh') {
+    outputLang = 'zh';
+    const rebuilt = transformOffline({ ...input, rawPrompt, outputLang: 'zh', promptType, style }, kb);
+    nextText = rebuilt.upgradedPrompt;
+    added.push('转换为简洁中文表达（保留英文专业术语）');
+    note = instruction || 'To Chinese';
+  } else if (intent === 'to_system') {
+    promptType = 'system';
+    const rebuilt = transformOffline({ ...input, rawPrompt, outputLang, promptType: 'system', style }, kb);
+    nextText = rebuilt.upgradedPrompt;
+    added.push('重构为可复用 System Prompt 结构');
+    note = instruction || 'As System Prompt';
+  } else if (intent === 'to_rules') {
+    promptType = 'agent_rules';
+    const rebuilt = transformOffline({ ...input, rawPrompt, outputLang, promptType: 'agent_rules', style }, kb);
+    nextText = rebuilt.upgradedPrompt;
+    added.push('重构为精简 AGENTS.md / SKILL.md 规则格式');
+    note = instruction || 'As Agent Rules';
+  } else if (intent === 'shorter') {
+    nextText = compactPromptText(currentPrompt);
+    removed.push('精简冗长补充句与次要括号解释');
+    added.push('保留核心目标、硬护栏与关键变量');
+    note = instruction || 'Shorter -30%';
+  } else if (intent === 'guardrails') {
+    const isEnText = outputLang === 'en' && !/[\u4e00-\u9fff]/.test(currentPrompt);
+    const guardBlock = isEnText
+      ? 'Hard guardrails: keep public contracts and existing tests read-only; capture a reproducible baseline first; report raw output instead of assumptions; pause for explicit confirmation before any irreversible action (production data, deploy, force-push, external message).'
+      : '硬护栏与边界：对外契约不变、既有测试只读；先采可复现基线再改动；所有结论附真实运行输出，严禁虚构指标；涉及生产数据、部署、force-push 或对外发送前必须暂停等待人工确认。';
+    if (!/硬护栏|Hard guardrails|不可逆|irreversible/i.test(nextText)) {
+      nextText = `${nextText}\n\n${guardBlock}`;
+    }
+    added.push('补强只读测试、实证基线与不可逆确认硬护栏');
+    note = instruction || '+ Guardrails';
+  } else if (intent === 'unslop') {
+    const cleaned = autoCleanSlop(currentPrompt, kb.antiSlop);
+    nextText = cleaned.cleanedText
+      .replace(/为了能够/g, '为了')
+      .replace(/值得注意的是[，,]?\s*/g, '')
+      .replace(/需要指出的是[，,]?\s*/g, '')
+      .trim();
+    removed.push(`清理 ${cleaned.appliedFixes.length} 项机械 AI 味与客套填充词`);
+    note = instruction || 'Unslop';
+  } else {
+    const isEnText = outputLang === 'en' && !/[\u4e00-\u9fff]/.test(currentPrompt);
+    const label = isEnText ? 'Refinement constraint' : '追加精修约束';
+    nextText = `${nextText}\n\n${label}: ${instruction}`;
+    added.push(`并入定向精修要求：${instruction}`);
+  }
+
+  // Always run mechanical anti-slop cleanup lightly and protect {{variables}}
+  const lightClean = autoCleanSlop(nextText, kb.antiSlop);
+  if (lightClean.appliedFixes.length > 0 && intent !== 'unslop') {
+    nextText = lightClean.cleanedText;
+    removed.push(`自动清理 ${lightClean.appliedFixes.length} 项机械 AI 味`);
+  }
+  const effectiveLang = /[\u4e00-\u9fff]/.test(nextText) ? 'zh' : 'en';
+  nextText = ensurePreservedVariables(nextText, requiredVars, effectiveLang);
+
+  const diag = diagnosePrompt(rawPrompt, { ...input, promptType }, kb);
+  const lintBefore = lintAntiSlop(currentPrompt, kb.antiSlop);
+  const lintAfter = lintAntiSlop(nextText, kb.antiSlop);
+  const scoresBefore = computeScores(currentPrompt, lintBefore, { injectedTermCount: 0 });
+  const scoresAfter = computeScores(nextText, lintAfter, { injectedTermCount: diag.matchedTerms.length });
+
+  const operatorsUsed = diag.operatorIds
+    .map((id) => kb.operators.find((o) => o.id === id))
+    .filter(Boolean)
+    .map((o) => ({ id: o.id, name_zh: o.name_zh, name_en: o.name_en, skill_ref: o.skill_ref }));
+
+  return {
+    mode: 'offline',
+    promptType,
+    templateVariables: extractTemplateVariables(nextText),
+    refinementNote: note,
+    diagnosis: {
+      symptoms: diag.symptoms.map((s) => ({ id: s.id, label: s.label, en: s.en, desc: s.desc, cue: s.cue })),
+      domain: diag.domain,
+      trm: diag.trm,
+      brakes: diag.brakes,
+    },
+    operatorsUsed,
+    upgradedPrompt: nextText,
+    upgradedPromptEn: effectiveLang === 'en' ? nextText : '',
+    upgradedPromptZh: effectiveLang === 'zh' ? nextText : '',
+    changes: {
+      added,
+      removed: removed.length ? removed : ['保留原有核心结构'],
+      injectedTerms: diag.matchedTerms.slice(0, 4).map((t) => ({
+        term: t.term,
+        zh: t.zh,
+        domain: t.domain,
+        definition: t.definition,
+        usage_example: t.usage_example,
+      })),
+      principlesApplied: diag.matchedPrinciples.map((p) => ({
+        id: p.id,
+        title: p.title,
+        zh: p.zh,
+        rule: p.rule,
+      })),
+    },
+    clarifyingQuestion: null,
     matchedPatterns: diag.matchedPatterns.map((p) => ({
       id: p.id,
       title: p.title,

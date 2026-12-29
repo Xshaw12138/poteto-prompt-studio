@@ -29,6 +29,7 @@ Usage:
 
 Upgrade options:
   --lang <zh|en|bilingual>     Output language (auto-detected if omitted)
+  --type <user|system|agent_rules>  Prompt format type (default: user)
   --style <standard|concise|strict>
   --domain <auto|coding|debugging|architecture|design_ux|research|writing|automation>
   --trm <auto|low|medium|high>
@@ -156,6 +157,7 @@ async function main() {
       {
         rawPrompt,
         outputLang,
+        promptType: flags.type || 'user',
         style: flags.style || 'standard',
         domain: flags.domain || 'auto',
         trm: flags.trm || 'auto',
