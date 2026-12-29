@@ -1,4 +1,4 @@
-const PRESETS = [
+const PRESETS_ZH = [
   { label: '模糊群聊需求', text: '刚刚开会大家说了不少事，还有上次那个导出报错的问题，你顺便帮我一起搞定优化一下。' },
   { label: '保守性能优化', text: '帮我稍微优化一下这个导出接口，有点慢。' },
   { label: '词穷 UI 体验', text: '让这个仪表盘首页更有高级感、更丝滑、更有打击感，也别太乱。' },
@@ -7,6 +7,17 @@ const PRESETS = [
   { label: '重复犯错固化', text: '说了三遍了，记住以后不许直接引用 internal 目录，每次新开会话又犯。' },
   { label: '规则文档瘦身', text: '帮我整理优化一下项目里几百行的 AGENTS.md 和 cursor rules，感觉 AI 越来越笨了。' },
   { label: '通用调研对比', text: '帮我调研对比一下 A 和 B 哪个好。' },
+];
+
+const PRESETS_EN = [
+  { label: 'Messy chat ask', text: 'After that meeting everyone brought up a bunch of stuff plus the export bug from last time, please just sort it all out and improve it.' },
+  { label: 'Timid perf ask', text: 'Make this export endpoint a bit faster, it feels slightly slow.' },
+  { label: 'Vague UI polish', text: 'Make this dashboard landing page feel more polished, smoother, and cleaner without getting cluttered.' },
+  { label: 'Bandaid bug fix', text: 'I bet duplicate subscriptions sent the notification twice. Just add a quick try-catch and dedupe workaround to skip the error with minimal changes.' },
+  { label: 'Overnight migration', text: 'Going to bed now. Migrate our entire state management over the next 4 hours and ask me whenever you get stuck.' },
+  { label: 'Recurring mistake', text: 'I have told you three times never to import from internal/ directly, and every fresh session you keep making the same mistake.' },
+  { label: 'Bloated AGENTS.md', text: 'Clean up and optimize our bloated 400-line AGENTS.md and cursor rules; the model feels dumber lately.' },
+  { label: 'Compare A vs B', text: 'Research and compare option A vs option B and tell me which is better.' },
 ];
 
 const STORAGE_DRAFT = 'poteto_studio_draft_v1';
@@ -24,6 +35,12 @@ let draftTimer = null;
 let lastDismissedClipboardText = '';
 let rerunPopoverBound = false;
 let rerunTriggerEl = null;
+let globalCopyShortcutBound = false;
+let lastOpts = { domain: 'auto', trm: 'auto', outputLang: '', style: 'standard' };
+
+function getPresets(ctx) {
+  return ctx.isEn() ? PRESETS_EN : PRESETS_ZH;
+}
 
 function closeRerunPopover() {
   const pop = document.getElementById('rerun-popover');
@@ -44,18 +61,18 @@ function openRerunPopover(triggerBtn, ctx) {
     return;
   }
 
-  const isOffline = ctx.state.settings.mode !== 'llm';
+  const isOffline = ctx.state.settings.mode !== 'llm' || Boolean(window.__POTETO_STATIC_DEMO__);
   pop.innerHTML = `
-    <div class="dm-section-label">快捷重跑</div>
-    <button type="button" class="dm-item" role="menuitem" id="rerun-current">用当前引擎重新生成</button>
+    <div class="dm-section-label">${ctx.escapeHtml(ctx.t('wb.rerun.sec'))}</div>
+    <button type="button" class="dm-item" role="menuitem" id="rerun-current">${ctx.escapeHtml(ctx.t('wb.rerun.current'))}</button>
     <div class="dm-sep" role="separator"></div>
-    <div class="dm-section-label">切换引擎 / 档案并重跑</div>
+    <div class="dm-section-label">${ctx.escapeHtml(ctx.t('wb.rerun.switch'))}</div>
     <button type="button" class="dm-item" role="menuitemradio" aria-checked="${isOffline}" data-rerun-mode="offline">
       <span class="dm-item-text">
-        <span>离线规则引擎</span>
-        <span class="dm-item-sub">零 Key · 即开即用</span>
+        <span>${ctx.escapeHtml(ctx.t('engine.offline'))}</span>
+        <span class="dm-item-sub">${ctx.escapeHtml(ctx.t('engine.pop.offlineSub'))}</span>
       </span>
-      ${isOffline ? '<span class="dm-item-action">当前</span>' : ''}
+      ${isOffline ? `<span class="dm-item-action">${ctx.escapeHtml(ctx.t('engine.pop.current'))}</span>` : ''}
     </button>
     ${ctx.state.settings.profiles
       .map((p) => {
@@ -64,9 +81,9 @@ function openRerunPopover(triggerBtn, ctx) {
           <button type="button" class="dm-item" role="menuitemradio" aria-checked="${active}" data-rerun-profile="${ctx.escapeHtml(p.id)}">
             <span class="dm-item-text">
               <span>${ctx.escapeHtml(p.name)}</span>
-              <span class="dm-item-sub">${ctx.escapeHtml(p.config.model || '未填模型')}</span>
+              <span class="dm-item-sub">${ctx.escapeHtml(p.config.model || ctx.t('engine.pop.noModel'))}</span>
             </span>
-            ${active ? '<span class="dm-item-action">当前</span>' : ''}
+            ${active ? `<span class="dm-item-action">${ctx.escapeHtml(ctx.t('engine.pop.current'))}</span>` : ''}
           </button>`;
       })
       .join('')}
@@ -143,13 +160,13 @@ export function handleClipboardCandidate(text, ctx) {
   const preview = trimmed.replace(/\s+/g, ' ').slice(0, 64) + (trimmed.length > 64 ? '…' : '');
   banner.innerHTML = `
     <div class="clipboard-banner-text">
-      <span class="clipboard-banner-label">检测到剪贴板新文本（${trimmed.length} 字）：</span>
+      <span class="clipboard-banner-label">${ctx.escapeHtml(ctx.t('wb.clip.label', { count: trimmed.length }))}</span>
       <span class="clipboard-banner-preview">${ctx.escapeHtml(preview)}</span>
     </div>
     <div class="clipboard-banner-actions">
-      <button type="button" class="btn-secondary btn-compact-xs" id="btn-clip-fill">填入</button>
-      <button type="button" class="btn-primary btn-compact-xs" id="btn-clip-run">填入并升级</button>
-      <button type="button" class="btn-ghost-sm" id="btn-clip-dismiss">忽略</button>
+      <button type="button" class="btn-secondary btn-compact-xs" id="btn-clip-fill">${ctx.escapeHtml(ctx.t('wb.clip.fill'))}</button>
+      <button type="button" class="btn-primary btn-compact-xs" id="btn-clip-run">${ctx.escapeHtml(ctx.t('wb.clip.run'))}</button>
+      <button type="button" class="btn-ghost-sm" id="btn-clip-dismiss">${ctx.escapeHtml(ctx.t('wb.clip.dismiss'))}</button>
     </div>
   `;
   banner.classList.remove('hidden');
@@ -157,7 +174,7 @@ export function handleClipboardCandidate(text, ctx) {
   const fillNow = () => {
     rawInput.value = trimmed;
     const countEl = document.getElementById('raw-char-count');
-    if (countEl) countEl.textContent = `${rawInput.value.length} 字符`;
+    if (countEl) countEl.textContent = ctx.t('wb.chars', { count: rawInput.value.length });
     pulseInput(rawInput);
     saveDraftNow();
     banner.classList.add('hidden');
@@ -166,7 +183,7 @@ export function handleClipboardCandidate(text, ctx) {
 
   banner.querySelector('#btn-clip-fill')?.addEventListener('click', () => {
     fillNow();
-    ctx.showToast('已填入剪贴板内容');
+    ctx.showToast(ctx.t('wb.clip.filled'));
   });
   banner.querySelector('#btn-clip-run')?.addEventListener('click', () => {
     fillNow();
@@ -294,7 +311,8 @@ function buildLineDiff(beforeText, afterText) {
   return rawOps;
 }
 
-function renderDiffHtml(diffOps, escapeHtml) {
+function renderDiffHtml(diffOps, ctx) {
+  const escapeHtml = ctx.escapeHtml;
   let sameCount = 0;
   let delCount = 0;
   let addCount = 0;
@@ -324,74 +342,84 @@ function renderDiffHtml(diffOps, escapeHtml) {
 
   return `
     <div class="diff-summary" role="status">
-      <span class="diff-stat-same">保留 ${sameCount} 行</span>
-      <span class="diff-stat-del">删除 ${delCount} 行</span>
-      <span class="diff-stat-add">新增 ${addCount} 行</span>
+      <span class="diff-stat-same">${escapeHtml(ctx.t('wb.diff.same', { n: sameCount }))}</span>
+      <span class="diff-stat-del">${escapeHtml(ctx.t('wb.diff.del', { n: delCount }))}</span>
+      <span class="diff-stat-add">${escapeHtml(ctx.t('wb.diff.add', { n: addCount }))}</span>
     </div>
     ${rows.join('')}
   `;
 }
 
-export function renderWorkbench(ctx) {
+export function renderWorkbench(ctx, { preserveState = false } = {}) {
   const root = document.getElementById('view-workbench');
   const ops = ctx.state.kb?.operators || [];
+  const presets = getPresets(ctx);
+
+  const prevRawEl = document.getElementById('raw-prompt-input');
+  const prevExtraEl = document.getElementById('opt-extra');
+  const preservedRaw = preserveState && prevRawEl ? prevRawEl.value : null;
+  const preservedExtra = preserveState && prevExtraEl ? prevExtraEl.value : null;
+  const desiredOutLang = preserveState && lastOpts.outputLang ? lastOpts.outputLang : (ctx.isEn() ? 'en' : 'zh');
+  if (!preserveState) {
+    lastOpts = { domain: 'auto', trm: 'auto', outputLang: desiredOutLang, style: 'standard' };
+  }
 
   root.innerHTML = `
     <div class="preset-bar">
-      <span class="preset-label">快捷示例</span>
-      ${PRESETS.map((p, i) => `<button type="button" class="chip" data-preset-idx="${i}">${ctx.escapeHtml(p.label)}</button>`).join('')}
+      <span class="preset-label">${ctx.escapeHtml(ctx.t('wb.presets'))}</span>
+      ${presets.map((p, i) => `<button type="button" class="chip" data-preset-idx="${i}">${ctx.escapeHtml(p.label)}</button>`).join('')}
     </div>
 
     <div class="workbench-grid">
       <div class="card">
         <div class="card-header">
-          <h2 class="card-title">原始提示词</h2>
+          <h2 class="card-title">${ctx.escapeHtml(ctx.t('wb.rawTitle'))}</h2>
           <div class="card-meta">
-            <span id="raw-char-count">0 字符</span>
-            <button type="button" class="btn-ghost-sm" id="btn-clear-raw">清空</button>
+            <span id="raw-char-count">${ctx.escapeHtml(ctx.t('wb.chars', { count: 0 }))}</span>
+            <button type="button" class="btn-ghost-sm" id="btn-clear-raw">${ctx.escapeHtml(ctx.t('wb.clear'))}</button>
           </div>
         </div>
         <div class="card-body">
-          <div id="clipboard-banner" class="clipboard-banner hidden" role="region" aria-label="剪贴板内容提示"></div>
-          <textarea id="raw-prompt-input" class="prompt-input" placeholder="把你原本想发给 AI 的话贴在这里，哪怕很口语、很模糊或很保守都可以。"></textarea>
+          <div id="clipboard-banner" class="clipboard-banner hidden" role="region" aria-label="${ctx.escapeHtml(ctx.t('wb.clip.label', { count: 0 }))}"></div>
+          <textarea id="raw-prompt-input" class="prompt-input" placeholder="${ctx.escapeHtml(ctx.t('wb.rawPlaceholder'))}"></textarea>
 
           <div class="controls-grid">
             <div class="field-group">
-              <label for="opt-domain">场景领域</label>
+              <label for="opt-domain">${ctx.escapeHtml(ctx.t('wb.domain'))}</label>
               <select id="opt-domain">
-                <option value="auto">自动识别</option>
-                <option value="coding">编程实现</option>
-                <option value="debugging">排错调试</option>
-                <option value="architecture">架构设计</option>
-                <option value="design_ux">产品与 UI</option>
-                <option value="research">调研选型</option>
-                <option value="writing">写作去味</option>
-                <option value="automation">自治与规则</option>
+                <option value="auto">${ctx.escapeHtml(ctx.t('wb.domain.auto'))}</option>
+                <option value="coding">${ctx.escapeHtml(ctx.t('wb.domain.coding'))}</option>
+                <option value="debugging">${ctx.escapeHtml(ctx.t('wb.domain.debugging'))}</option>
+                <option value="architecture">${ctx.escapeHtml(ctx.t('wb.domain.architecture'))}</option>
+                <option value="design_ux">${ctx.escapeHtml(ctx.t('wb.domain.design_ux'))}</option>
+                <option value="research">${ctx.escapeHtml(ctx.t('wb.domain.research'))}</option>
+                <option value="writing">${ctx.escapeHtml(ctx.t('wb.domain.writing'))}</option>
+                <option value="automation">${ctx.escapeHtml(ctx.t('wb.domain.automation'))}</option>
               </select>
             </div>
             <div class="field-group">
-              <label for="opt-trm">任务成熟度 (TRM)</label>
+              <label for="opt-trm">${ctx.escapeHtml(ctx.t('wb.trm'))}</label>
               <select id="opt-trm">
-                <option value="auto">自动估测</option>
-                <option value="low">低（陌生/高风险）</option>
-                <option value="medium">中（磨合期）</option>
-                <option value="high">高（验证完备）</option>
+                <option value="auto">${ctx.escapeHtml(ctx.t('wb.trm.auto'))}</option>
+                <option value="low">${ctx.escapeHtml(ctx.t('wb.trm.low'))}</option>
+                <option value="medium">${ctx.escapeHtml(ctx.t('wb.trm.medium'))}</option>
+                <option value="high">${ctx.escapeHtml(ctx.t('wb.trm.high'))}</option>
               </select>
             </div>
             <div class="field-group">
-              <label for="opt-lang">输出语言</label>
+              <label for="opt-lang">${ctx.escapeHtml(ctx.t('wb.outLang'))}</label>
               <select id="opt-lang">
-                <option value="zh">中文（含术语）</option>
-                <option value="en">English</option>
-                <option value="bilingual">中英双语</option>
+                <option value="zh">${ctx.escapeHtml(ctx.t('wb.outLang.zh'))}</option>
+                <option value="en">${ctx.escapeHtml(ctx.t('wb.outLang.en'))}</option>
+                <option value="bilingual">${ctx.escapeHtml(ctx.t('wb.outLang.bilingual'))}</option>
               </select>
             </div>
             <div class="field-group">
-              <label for="opt-style">输出风格</label>
+              <label for="opt-style">${ctx.escapeHtml(ctx.t('wb.style'))}</label>
               <select id="opt-style">
-                <option value="standard">标准</option>
-                <option value="concise">精简</option>
-                <option value="strict">严谨实证</option>
+                <option value="standard">${ctx.escapeHtml(ctx.t('wb.style.standard'))}</option>
+                <option value="concise">${ctx.escapeHtml(ctx.t('wb.style.concise'))}</option>
+                <option value="strict">${ctx.escapeHtml(ctx.t('wb.style.strict'))}</option>
               </select>
             </div>
           </div>
@@ -402,26 +430,26 @@ export function renderWorkbench(ctx) {
                 <svg class="disclosure-chevron" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                   <polyline points="6 9 12 15 18 9"></polyline>
                 </svg>
-                <span>高级：算子手动编排与补充上下文</span>
+                <span>${ctx.escapeHtml(ctx.t('wb.advTitle'))}</span>
               </span>
-              <span id="op-mode-summary" class="kbd-hint">自动路由（推荐）</span>
+              <span id="op-mode-summary" class="kbd-hint">${ctx.escapeHtml(ctx.t('wb.opAuto'))}</span>
             </summary>
             <div class="disclosure-body">
               <div class="field-group">
-                <label for="opt-extra">补充项目/背景上下文（可选，如语言栈、现有测试状态、硬约束）</label>
-                <input type="text" id="opt-extra" placeholder="例如：Node.js + TS 项目，已有 Vitest 单元测试，不能改对外 API" />
+                <label for="opt-extra">${ctx.escapeHtml(ctx.t('wb.extraLabel'))}</label>
+                <input type="text" id="opt-extra" placeholder="${ctx.escapeHtml(ctx.t('wb.extraPlaceholder'))}" />
               </div>
               <div class="row-between-wrap mt-sm">
-                <label class="text-sm-label">指定算子（不选则由诊断矩阵自动组合）</label>
-                <button type="button" class="btn-ghost-sm" id="btn-reset-ops">恢复自动路由</button>
+                <label class="text-sm-label">${ctx.escapeHtml(ctx.t('wb.opsLabel'))}</label>
+                <button type="button" class="btn-ghost-sm" id="btn-reset-ops">${ctx.escapeHtml(ctx.t('wb.resetOps'))}</button>
               </div>
               <div class="op-grid" id="op-selector">
                 ${ops
                   .map(
                     (o) => `
-                  <label class="op-check" data-op-id="${ctx.escapeHtml(o.id)}" title="${ctx.escapeHtml(o.name_en)}">
-                    <input type="checkbox" value="${ctx.escapeHtml(o.id)}" />
-                    <span>${ctx.escapeHtml(o.name_zh)}</span>
+                  <label class="op-check${selectedOperators.has(o.id) ? ' selected' : ''}" data-op-id="${ctx.escapeHtml(o.id)}" title="${ctx.escapeHtml(ctx.isEn() ? o.name_zh : o.name_en)}">
+                    <input type="checkbox" value="${ctx.escapeHtml(o.id)}"${selectedOperators.has(o.id) ? ' checked' : ''} />
+                    <span>${ctx.escapeHtml(ctx.isEn() ? (o.name_en || o.name_zh) : o.name_zh)}</span>
                   </label>`
                   )
                   .join('')}
@@ -430,11 +458,11 @@ export function renderWorkbench(ctx) {
           </details>
 
           <div class="action-row">
-            <span class="kbd-hint"><kbd class="kbd-key">Ctrl</kbd> + <kbd class="kbd-key">Enter</kbd> 升级 · <kbd class="kbd-key">Ctrl</kbd> + <kbd class="kbd-key">Shift</kbd> + <kbd class="kbd-key">C</kbd> 复制</span>
+            <span class="kbd-hint"><kbd class="kbd-key">Ctrl</kbd> + <kbd class="kbd-key">Enter</kbd> ${ctx.escapeHtml(ctx.t('wb.kbdUpgrade'))} · <kbd class="kbd-key">Ctrl</kbd> + <kbd class="kbd-key">Shift</kbd> + <kbd class="kbd-key">C</kbd> ${ctx.escapeHtml(ctx.t('wb.kbdCopy'))}</span>
             <div class="row-gap-md">
-              <button type="button" class="btn-secondary hidden" id="btn-cancel-transform">取消</button>
+              <button type="button" class="btn-secondary hidden" id="btn-cancel-transform">${ctx.escapeHtml(ctx.t('wb.cancel'))}</button>
               <button type="button" class="btn-primary" id="btn-transform">
-                ${ctx.state.settings.mode === 'llm' ? '升级提示词 (LLM)' : '升级提示词 (离线)'}
+                ${ctx.escapeHtml(ctx.state.settings.mode === 'llm' && !window.__POTETO_STATIC_DEMO__ ? ctx.t('engine.btn.llm') : ctx.t('engine.btn.offline'))}
               </button>
             </div>
           </div>
@@ -443,25 +471,25 @@ export function renderWorkbench(ctx) {
 
       <div class="card" id="result-pane">
         <div class="card-header">
-          <h2 class="card-title">诊断与升级结果</h2>
-          <div class="card-meta" id="result-meta">等待输入</div>
+          <h2 class="card-title">${ctx.escapeHtml(ctx.t('wb.resultTitle'))}</h2>
+          <div class="card-meta" id="result-meta">${ctx.escapeHtml(ctx.t('wb.waiting'))}</div>
         </div>
         <div class="card-body" id="result-body">
           <div class="empty-state">
-            <h3>把原始提示词变得更准、更深、可验证</h3>
-            <p>不扩写废话。点下面任意高频场景，立即体验从口语诉求到可验证专业提示词的升级效果。</p>
+            <h3>${ctx.escapeHtml(ctx.t('wb.emptyTitle'))}</h3>
+            <p>${ctx.escapeHtml(ctx.t('wb.emptyDesc'))}</p>
             <div class="empty-steps">
               <button type="button" class="empty-step-btn" data-empty-preset="1">
-                <strong>性能跃升 (100x)</strong>先采基线、只读测试，再逼近真实物理极限。
-                <span class="empty-step-cta">点击体验：导出接口太慢</span>
+                <strong>${ctx.escapeHtml(ctx.t('wb.step1.title'))}</strong>${ctx.escapeHtml(ctx.t('wb.step1.desc'))}
+                <span class="empty-step-cta">${ctx.escapeHtml(ctx.t('wb.step1.cta'))}</span>
               </button>
               <button type="button" class="empty-step-btn" data-empty-preset="2">
-                <strong>词汇扩容重框</strong>把「高级感 / 丝滑」翻译成准确设计术语。
-                <span class="empty-step-cta">点击体验：词穷 UI 体验</span>
+                <strong>${ctx.escapeHtml(ctx.t('wb.step2.title'))}</strong>${ctx.escapeHtml(ctx.t('wb.step2.desc'))}
+                <span class="empty-step-cta">${ctx.escapeHtml(ctx.t('wb.step2.cta'))}</span>
               </button>
               <button type="button" class="empty-step-btn" data-empty-preset="3">
-                <strong>根因排错护栏</strong>把未验证猜测降级为待证假设，拒绝打补丁。
-                <span class="empty-step-cta">点击体验：打补丁修 Bug</span>
+                <strong>${ctx.escapeHtml(ctx.t('wb.step3.title'))}</strong>${ctx.escapeHtml(ctx.t('wb.step3.desc'))}
+                <span class="empty-step-cta">${ctx.escapeHtml(ctx.t('wb.step3.cta'))}</span>
               </button>
             </div>
           </div>
@@ -475,21 +503,40 @@ export function renderWorkbench(ctx) {
   const charCount = document.getElementById('raw-char-count');
   const runBtn = document.getElementById('btn-transform');
   const cancelBtn = document.getElementById('btn-cancel-transform');
+  const optDomain = document.getElementById('opt-domain');
+  const optTrm = document.getElementById('opt-trm');
+  const optLang = document.getElementById('opt-lang');
+  const optStyle = document.getElementById('opt-style');
+
+  optDomain.value = lastOpts.domain || 'auto';
+  optTrm.value = lastOpts.trm || 'auto';
+  optLang.value = desiredOutLang;
+  optStyle.value = lastOpts.style || 'standard';
+
+  for (const [el, key] of [[optDomain, 'domain'], [optTrm, 'trm'], [optLang, 'outputLang'], [optStyle, 'style']]) {
+    el.addEventListener('change', () => {
+      lastOpts[key] = el.value;
+    });
+  }
 
   const opSummary = document.getElementById('op-mode-summary');
   const syncOpSummary = () => {
     if (!opSummary) return;
-    const opPart = selectedOperators.size > 0 ? `手动 ${selectedOperators.size} 算子` : '自动路由（推荐）';
+    const opPart = selectedOperators.size > 0 ? ctx.t('wb.opManual', { count: selectedOperators.size }) : ctx.t('wb.opAuto');
     const extraLen = extraInput ? extraInput.value.trim().length : 0;
-    opSummary.textContent = extraLen > 0 ? `${opPart} · 已附 ${extraLen} 字上下文` : opPart;
+    opSummary.textContent = extraLen > 0 ? `${opPart}${ctx.t('wb.opExtra', { count: extraLen })}` : opPart;
   };
 
   const syncCount = () => {
-    charCount.textContent = `${rawInput.value.length} 字符`;
+    charCount.textContent = ctx.t('wb.chars', { count: rawInput.value.length });
   };
   const draft = loadDraft();
-  if (draft.rawPrompt) rawInput.value = draft.rawPrompt;
-  if (draft.extraContext && extraInput) extraInput.value = draft.extraContext;
+  if (preservedRaw !== null) rawInput.value = preservedRaw;
+  else if (draft.rawPrompt) rawInput.value = draft.rawPrompt;
+  if (extraInput) {
+    if (preservedExtra !== null) extraInput.value = preservedExtra;
+    else if (draft.extraContext) extraInput.value = draft.extraContext;
+  }
   syncCount();
   syncOpSummary();
 
@@ -514,7 +561,7 @@ export function renderWorkbench(ctx) {
     cancelBtn.addEventListener('click', () => {
       if (activeAbort) {
         activeAbort.abort();
-        ctx.showToast('已取消本次升级');
+        ctx.showToast(ctx.t('wb.cancelled'));
       }
     });
   }
@@ -525,7 +572,7 @@ export function renderWorkbench(ctx) {
   const resetClearBtn = () => {
     undoClearPayload = null;
     clearTimeout(undoClearTimer);
-    clearBtn.textContent = '清空';
+    clearBtn.textContent = ctx.t('wb.clear');
     clearBtn.classList.remove('btn-undo-active');
   };
 
@@ -538,7 +585,7 @@ export function renderWorkbench(ctx) {
       saveDraftNow();
       resetClearBtn();
       rawInput.focus();
-      ctx.showToast('已撤销清空');
+      ctx.showToast(ctx.t('wb.undoDone'));
       return;
     }
     const prevRaw = rawInput.value;
@@ -557,7 +604,7 @@ export function renderWorkbench(ctx) {
     } catch {}
     for (const c of root.querySelectorAll('[data-preset-idx]')) c.classList.remove('active');
     undoClearPayload = { raw: prevRaw, extra: prevExtra };
-    clearBtn.textContent = '撤销清空';
+    clearBtn.textContent = ctx.t('wb.undoClear');
     clearBtn.classList.add('btn-undo-active');
     clearTimeout(undoClearTimer);
     undoClearTimer = setTimeout(resetClearBtn, 5000);
@@ -565,7 +612,7 @@ export function renderWorkbench(ctx) {
   });
 
   const applyPreset = (idx) => {
-    const p = PRESETS[idx];
+    const p = getPresets(ctx)[idx];
     if (!p) return;
     resetClearBtn();
     for (const c of root.querySelectorAll('[data-preset-idx]')) {
@@ -585,16 +632,19 @@ export function renderWorkbench(ctx) {
     btn.addEventListener('click', () => applyPreset(Number(btn.dataset.emptyPreset)));
   }
 
-  document.addEventListener('keydown', (e) => {
-    if ((e.ctrlKey || e.metaKey) && e.shiftKey && String(e.key).toLowerCase() === 'c') {
-      if (!currentResult || ctx.state.activeView !== 'workbench') return;
-      const text = activeOutputTab === 'en' && currentResult.upgradedPromptEn ? currentResult.upgradedPromptEn : currentResult.upgradedPrompt;
-      if (text) {
-        e.preventDefault();
-        ctx.copyText(text, '升级版提示词已复制', document.getElementById('btn-copy-result'));
+  if (!globalCopyShortcutBound) {
+    globalCopyShortcutBound = true;
+    document.addEventListener('keydown', (e) => {
+      if ((e.ctrlKey || e.metaKey) && e.shiftKey && String(e.key).toLowerCase() === 'c') {
+        if (!currentResult || ctx.state.activeView !== 'workbench') return;
+        const text = activeOutputTab === 'en' && currentResult.upgradedPromptEn ? currentResult.upgradedPromptEn : currentResult.upgradedPrompt;
+        if (text) {
+          e.preventDefault();
+          ctx.copyText(text, ctx.t('wb.copied'), document.getElementById('btn-copy-result'));
+        }
       }
-    }
-  });
+    });
+  }
 
   const refreshOpLabels = () => {
     for (const el of root.querySelectorAll('.op-check')) {
@@ -620,10 +670,14 @@ export function renderWorkbench(ctx) {
     selectedOperators.clear();
     manualOpMode = false;
     refreshOpLabels();
-    ctx.showToast('已恢复自动路由');
+    ctx.showToast(ctx.t('wb.resetOpsDone'));
   });
 
   runBtn.addEventListener('click', () => runTransform(ctx));
+
+  if (preserveState && currentResult) {
+    renderResultPane(ctx, { animateScores: false });
+  }
 }
 
 function pulseInput(el) {
@@ -657,7 +711,7 @@ export function loadPromptIntoWorkbench(raw, result = null, ctx) {
   const rawInput = document.getElementById('raw-prompt-input');
   if (!rawInput) return;
   rawInput.value = raw || '';
-  document.getElementById('raw-char-count').textContent = `${rawInput.value.length} 字符`;
+  document.getElementById('raw-char-count').textContent = ctx.t('wb.chars', { count: rawInput.value.length });
   pulseInput(rawInput);
   saveDraftNow();
   if (result) {
@@ -673,12 +727,14 @@ export function loadPromptIntoWorkbench(raw, result = null, ctx) {
 export function injectTermIntoWorkbench(term, ctx) {
   const rawInput = document.getElementById('raw-prompt-input');
   if (!rawInput) return;
-  const suffix = rawInput.value.trim() ? `（重点考虑：${term.term} / ${term.zh}）` : `请结合 ${term.term}（${term.zh}）来设计：`;
+  const suffix = ctx.isEn()
+    ? (rawInput.value.trim() ? ` (anchor with: ${term.term})` : `Apply ${term.term} to design:`)
+    : (rawInput.value.trim() ? `（重点考虑：${term.term} / ${term.zh}）` : `请结合 ${term.term}（${term.zh}）来设计：`);
   rawInput.value = `${rawInput.value.trim()}${suffix}`;
-  document.getElementById('raw-char-count').textContent = `${rawInput.value.length} 字符`;
+  document.getElementById('raw-char-count').textContent = ctx.t('wb.chars', { count: rawInput.value.length });
   pulseInput(rawInput);
   saveDraftNow();
-  ctx.showToast(`已注入术语: ${term.term}`);
+  ctx.showToast(ctx.t('wb.injected', { term: term.term }));
   rawInput.focus();
 }
 
@@ -686,7 +742,7 @@ async function runTransform(ctx) {
   const rawInput = document.getElementById('raw-prompt-input');
   const rawPrompt = rawInput.value.trim();
   if (!rawPrompt) {
-    ctx.showToast('请先输入原始提示词');
+    ctx.showToast(ctx.t('wb.needPrompt'));
     rawInput.focus();
     return;
   }
@@ -694,7 +750,7 @@ async function runTransform(ctx) {
   saveDraftNow();
   const runBtn = document.getElementById('btn-transform');
   const cancelBtn = document.getElementById('btn-cancel-transform');
-  const mode = ctx.state.settings.mode;
+  const mode = ctx.state.settings.mode === 'llm' && !window.__POTETO_STATIC_DEMO__ ? 'llm' : 'offline';
   const payload = {
     mode,
     rawPrompt,
@@ -713,7 +769,7 @@ async function runTransform(ctx) {
 
   runBtn.disabled = true;
   if (cancelBtn) cancelBtn.classList.remove('hidden');
-  runBtn.innerHTML = `<span class="spinner"></span> ${mode === 'llm' ? '正在流式改写...' : '正在诊断改写...'}`;
+  runBtn.innerHTML = `<span class="spinner"></span> ${ctx.escapeHtml(mode === 'llm' ? ctx.t('engine.btn.llmBusy') : ctx.t('engine.btn.offlineBusy'))}`;
 
   try {
     if (mode === 'llm') {
@@ -722,23 +778,23 @@ async function runTransform(ctx) {
       const startTs = performance.now();
       let reasoningText = '';
       let contentText = '';
-      let stageLabel = '正在连接大模型...';
+      let stageLabel = ctx.t('wb.stream.connecting');
 
-      metaEl.textContent = '流式接收中...';
+      metaEl.textContent = ctx.t('wb.stream.meta');
       bodyEl.innerHTML = `
         <div class="stream-panel">
           <div class="stream-status-row">
-            <span class="stream-status-left"><span class="spinner spinner-inline"></span><span id="stream-stage-text">${stageLabel}</span></span>
+            <span class="stream-status-left"><span class="spinner spinner-inline"></span><span id="stream-stage-text">${ctx.escapeHtml(stageLabel)}</span></span>
             <span class="stream-timer" id="stream-timer">0.0s</span>
           </div>
           <details class="stream-reasoning-box hidden" id="stream-reasoning-wrap">
-            <summary><span>思考过程</span><span class="kbd-hint" id="stream-reason-count">0 字</span></summary>
+            <summary><span>${ctx.escapeHtml(ctx.t('wb.reasoningLive'))}</span><span class="kbd-hint" id="stream-reason-count">${ctx.escapeHtml(ctx.t('wb.reasoningChars', { n: 0 }))}</span></summary>
             <pre class="stream-reasoning-pre" id="stream-reasoning-pre"></pre>
           </details>
           <div class="output-card hidden" id="stream-content-wrap">
             <div class="output-toolbar">
-              <span class="text-toolbar-note">实时生成内容（完成后自动结构化排版）</span>
-              <span class="kbd-hint" id="stream-content-count">0 字</span>
+              <span class="text-toolbar-note">${ctx.escapeHtml(ctx.t('wb.stream.previewNote'))}</span>
+              <span class="kbd-hint" id="stream-content-count">${ctx.escapeHtml(ctx.t('wb.reasoningChars', { n: 0 }))}</span>
             </div>
             <pre class="output-pre stream-pre" id="stream-content-pre"></pre>
           </div>
@@ -765,9 +821,8 @@ async function runTransform(ctx) {
           body: JSON.stringify(payload),
           signal: controller.signal,
         });
-        // Graceful fallback when connected to an older server or proxy that rejects SSE endpoint
         if (res.status === 404 || res.status === 405) {
-          if (stageEl) stageEl.textContent = '正在切换兼容模式请求大模型...';
+          if (stageEl) stageEl.textContent = ctx.t('wb.stream.legacy');
           const legacyRes = await fetch('/api/transform', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
@@ -776,7 +831,7 @@ async function runTransform(ctx) {
           });
           const legacyData = await legacyRes.json().catch(() => ({}));
           if (!legacyRes.ok || !legacyData.ok) {
-            renderError(legacyData.error || `请求失败 (${legacyRes.status})`, ctx);
+            renderError(legacyData.error || `HTTP ${legacyRes.status}`, ctx);
             return;
           }
           currentRawPrompt = rawPrompt;
@@ -790,7 +845,7 @@ async function runTransform(ctx) {
         }
         if (!res.ok || !(res.headers.get('content-type') || '').includes('text/event-stream')) {
           const errData = await res.json().catch(() => ({}));
-          renderError(errData.error || `请求失败 (${res.status})`, ctx);
+          renderError(errData.error || `HTTP ${res.status}`, ctx);
           return;
         }
 
@@ -811,31 +866,33 @@ async function runTransform(ctx) {
             return;
           }
           if (ev === 'status') {
-            if (obj.stage === 'connecting') stageLabel = `正在连接 ${obj.model || '大模型'}...`;
-            else if (obj.stage === 'parsing') stageLabel = '正在解析结构与去 AI 味质检...';
+            if (obj.stage === 'connecting') stageLabel = `${ctx.t('wb.stream.connecting')} (${obj.model || 'LLM'})`;
+            else if (obj.stage === 'parsing') stageLabel = ctx.t('wb.stream.parsing');
             if (stageEl) stageEl.textContent = stageLabel;
           } else if (ev === 'reasoning') {
             reasoningText += obj.delta || '';
-            if (stageEl) stageEl.textContent = `模型思考中（${obj.totalChars || reasoningText.length} 字）`;
+            const n = obj.totalChars || reasoningText.length;
+            if (stageEl) stageEl.textContent = ctx.t('wb.stream.thinking', { n });
             if (reasonWrap && reasonPre) {
               reasonWrap.classList.remove('hidden');
               reasonPre.textContent = reasoningText;
               reasonPre.scrollTop = reasonPre.scrollHeight;
             }
-            if (reasonCount) reasonCount.textContent = `${obj.totalChars || reasoningText.length} 字`;
+            if (reasonCount) reasonCount.textContent = ctx.t('wb.reasoningChars', { n });
           } else if (ev === 'content') {
             contentText += obj.delta || '';
-            if (stageEl) stageEl.textContent = `正在生成升级提示词（${obj.totalChars || contentText.length} 字）`;
+            const n = obj.totalChars || contentText.length;
+            if (stageEl) stageEl.textContent = ctx.t('wb.stream.generating', { n });
             if (contentWrap && contentPre) {
               contentWrap.classList.remove('hidden');
               contentPre.textContent = contentText;
               contentPre.scrollTop = contentPre.scrollHeight;
             }
-            if (contentCount) contentCount.textContent = `${obj.totalChars || contentText.length} 字`;
+            if (contentCount) contentCount.textContent = ctx.t('wb.reasoningChars', { n });
           } else if (ev === 'done' && obj.ok && obj.result) {
             finalResult = obj.result;
           } else if (ev === 'error') {
-            streamError = obj.error || '流式调用失败';
+            streamError = obj.error || 'Stream error';
           }
         };
 
@@ -861,7 +918,7 @@ async function runTransform(ctx) {
           return;
         }
         if (!finalResult) {
-          renderError('流式响应提前结束，未收到完整结果', ctx);
+          renderError(ctx.t('wb.stream.endedEarly'), ctx);
           return;
         }
         currentRawPrompt = rawPrompt;
@@ -885,7 +942,7 @@ async function runTransform(ctx) {
     });
     const data = await res.json();
     if (!res.ok || !data.ok) {
-      renderError(data.error || `请求失败 (${res.status})`, ctx);
+      renderError(data.error || `HTTP ${res.status}`, ctx);
       return;
     }
     currentRawPrompt = rawPrompt;
@@ -897,13 +954,13 @@ async function runTransform(ctx) {
     renderResultPane(ctx, { animateScores: true });
   } catch (err) {
     if (err.name !== 'AbortError') {
-      renderError(err.message || '网络请求失败', ctx);
+      renderError(err.message || 'Network error', ctx);
     }
   } finally {
     if (activeAbort === controller) {
       runBtn.disabled = false;
       if (cancelBtn) cancelBtn.classList.add('hidden');
-      runBtn.textContent = ctx.state.settings.mode === 'llm' ? '升级提示词 (LLM)' : '升级提示词 (离线)';
+      runBtn.textContent = ctx.state.settings.mode === 'llm' && !window.__POTETO_STATIC_DEMO__ ? ctx.t('engine.btn.llm') : ctx.t('engine.btn.offline');
       activeAbort = null;
     }
   }
@@ -911,15 +968,15 @@ async function runTransform(ctx) {
 
 function renderError(msg, ctx) {
   const hasMultiProfiles = (ctx.state.settings.profiles || []).length > 1;
-  document.getElementById('result-meta').textContent = '执行失败';
+  document.getElementById('result-meta').textContent = ctx.t('wb.errorMeta');
   document.getElementById('result-body').innerHTML = `
     <div class="error-box">
-      <strong>转化失败</strong>：${ctx.escapeHtml(msg)}
+      <strong>${ctx.escapeHtml(ctx.t('wb.errorTitle'))}</strong>: ${ctx.escapeHtml(msg)}
     </div>
     <div class="row-gap-md">
-      <button type="button" class="btn-secondary" id="btn-fallback-offline">改用离线规则引擎重试</button>
-      ${hasMultiProfiles ? `<button type="button" class="btn-secondary" id="btn-error-rerun" aria-haspopup="menu" aria-expanded="false">换模型重跑</button>` : ''}
-      <button type="button" class="btn-primary btn-compact-md" id="btn-error-open-settings">打开模型设置</button>
+      <button type="button" class="btn-secondary" id="btn-fallback-offline">${ctx.escapeHtml(ctx.t('wb.retryOffline'))}</button>
+      ${hasMultiProfiles ? `<button type="button" class="btn-secondary" id="btn-error-rerun" aria-haspopup="menu" aria-expanded="false">${ctx.escapeHtml(ctx.t('wb.rerunBtn'))}</button>` : ''}
+      <button type="button" class="btn-primary btn-compact-md" id="btn-error-open-settings">${ctx.escapeHtml(ctx.t('wb.openSettings'))}</button>
     </div>
   `;
   document.getElementById('btn-fallback-offline').addEventListener('click', () => {
@@ -959,16 +1016,8 @@ function renderResultPane(ctx, { animateScores = false } = {}) {
   const metaEl = document.getElementById('result-meta');
   const bodyEl = document.getElementById('result-body');
 
-  const trmMap = { low: '低 TRM', medium: '中 TRM', high: '高 TRM' };
-  const domainMap = {
-    coding: '编程实现',
-    debugging: '排错调试',
-    architecture: '架构设计',
-    design_ux: '产品与 UI',
-    research: '调研选型',
-    writing: '写作去味',
-    automation: '自治与规则',
-  };
+  const trmLabel = ctx.t(`wb.trmTag.${r.diagnosis.trm}`);
+  const domainLabel = ctx.t(`wb.domain.${r.diagnosis.domain}`);
 
   const metrics = r.metrics || null;
   let metricsHtml = '';
@@ -978,20 +1027,20 @@ function renderResultPane(ctx, { animateScores = false } = {}) {
     const tokStr = u && u.totalTokens > 0 ? ` · ${u.totalTokens} tok` : '';
     const tokTip =
       u && u.totalTokens > 0
-        ? `输入 ${u.promptTokens} / 输出 ${u.completionTokens}${u.reasoningTokens ? ` / 思考 ${u.reasoningTokens}` : ''}`
-        : `本次耗时 ${timeStr}`;
+        ? `in ${u.promptTokens} / out ${u.completionTokens}${u.reasoningTokens ? ` / reasoning ${u.reasoningTokens}` : ''}`
+        : timeStr;
     metricsHtml = ` <span class="metrics-pill" title="${ctx.escapeHtml(tokTip)}">${ctx.escapeHtml(`${timeStr}${tokStr}`)}</span>`;
   }
 
-  metaEl.innerHTML = `${r.mode === 'llm' ? ctx.escapeHtml(r.providerUsed || 'LLM') : '离线引擎'} · 综合 ${r.scores.before.total} → <strong>${r.scores.after.total}</strong>${metricsHtml}`;
+  metaEl.innerHTML = `${r.mode === 'llm' ? ctx.escapeHtml(r.providerUsed || 'LLM') : ctx.escapeHtml(ctx.t('wb.offlineEngine'))} · ${ctx.escapeHtml(ctx.t('wb.overall'))} ${r.scores.before.total} → <strong>${r.scores.after.total}</strong>${metricsHtml}`;
 
   const lintAfter = r.lint?.after || { clean: true, errorCount: 0, warnCount: 0, score: 100 };
   const lintBadgeClass = lintAfter.errorCount > 0 ? 'err' : lintAfter.warnCount > 0 ? 'warn' : 'ok';
   const lintBadgeText = lintAfter.errorCount > 0
-    ? `AI 味待修 (${lintAfter.errorCount} 错 / ${lintAfter.warnCount} 提示)`
+    ? ctx.t('wb.lintErr', { err: lintAfter.errorCount, warn: lintAfter.warnCount })
     : lintAfter.warnCount > 0
-      ? `Anti-Slop ${lintAfter.score} (${lintAfter.warnCount} 提示)`
-      : `Anti-Slop 通过 (${lintAfter.score})`;
+      ? ctx.t('wb.lintWarn', { score: lintAfter.score, warn: lintAfter.warnCount })
+      : ctx.t('wb.lintOk', { score: lintAfter.score });
 
   const displayedText =
     activeOutputTab === 'en' && r.upgradedPromptEn ? r.upgradedPromptEn : r.upgradedPrompt;
@@ -1001,46 +1050,46 @@ function renderResultPane(ctx, { animateScores = false } = {}) {
   bodyEl.innerHTML = `
     ${(r.diagnosis.brakes || [])
       .map(
-        (b) => `<div class="brake-banner ${b.severity === 'info' ? 'info' : ''}"><strong>${ctx.escapeHtml(b.title)}：</strong>${ctx.escapeHtml(b.message)}</div>`
+        (b) => `<div class="brake-banner ${b.severity === 'info' ? 'info' : ''}"><strong>${ctx.escapeHtml(b.title)}:</strong> ${ctx.escapeHtml(b.message)}</div>`
       )
       .join('')}
 
     <div class="diag-strip">
       ${r.diagnosis.symptoms
-        .map((s) => `<span class="badge accent" title="${ctx.escapeHtml(s.desc)}">${ctx.escapeHtml(s.label)}</span>`)
+        .map((s) => `<span class="badge accent" title="${ctx.escapeHtml(s.desc)}">${ctx.escapeHtml(ctx.isEn() ? (s.en || s.label) : s.label)}</span>`)
         .join('')}
-      <span class="badge">${ctx.escapeHtml(domainMap[r.diagnosis.domain] || r.diagnosis.domain)}</span>
-      <span class="badge">${ctx.escapeHtml(trmMap[r.diagnosis.trm] || r.diagnosis.trm)}</span>
-      <span class="badge ${lintBadgeClass}">${lintBadgeText}</span>
+      <span class="badge">${ctx.escapeHtml(domainLabel)}</span>
+      <span class="badge">${ctx.escapeHtml(trmLabel)}</span>
+      <span class="badge ${lintBadgeClass}">${ctx.escapeHtml(lintBadgeText)}</span>
     </div>
 
     <div class="score-row">
-      ${renderScoreBox('综合', r.scores.before.total, r.scores.after.total, '五个维度的平均得分')}
-      ${renderScoreBox('意图', r.scores.before.intent, r.scores.after.intent, '目标、交付物与边界是否清晰')}
-      ${renderScoreBox('深度', r.scores.before.depth, r.scores.after.depth, '一手材料、领域术语与数量级张力')}
-      ${renderScoreBox('实证', r.scores.before.verification, r.scores.after.verification, '基线对比、客观证据与真实上限')}
-      ${renderScoreBox('去味', r.scores.before.antiSlop, r.scores.after.antiSlop, 'Anti-Slop 洁净度（无破折号与空词）')}
-      ${renderScoreBox('自治', r.scores.before.autonomyBalance, r.scores.after.autonomyBalance, '完成判据、权限边界与不可逆确认')}
+      ${renderScoreBox(ctx.escapeHtml(ctx.t('wb.overall')), r.scores.before.total, r.scores.after.total, ctx.escapeHtml(ctx.t('wb.tip.overall')))}
+      ${renderScoreBox(ctx.escapeHtml(ctx.t('wb.intent')), r.scores.before.intent, r.scores.after.intent, ctx.escapeHtml(ctx.t('wb.tip.intent')))}
+      ${renderScoreBox(ctx.escapeHtml(ctx.t('wb.depth')), r.scores.before.depth, r.scores.after.depth, ctx.escapeHtml(ctx.t('wb.tip.depth')))}
+      ${renderScoreBox(ctx.escapeHtml(ctx.t('wb.verification')), r.scores.before.verification, r.scores.after.verification, ctx.escapeHtml(ctx.t('wb.tip.verification')))}
+      ${renderScoreBox(ctx.escapeHtml(ctx.t('wb.antiSlop')), r.scores.before.antiSlop, r.scores.after.antiSlop, ctx.escapeHtml(ctx.t('wb.tip.antiSlop')))}
+      ${renderScoreBox(ctx.escapeHtml(ctx.t('wb.autonomy')), r.scores.before.autonomyBalance, r.scores.after.autonomyBalance, ctx.escapeHtml(ctx.t('wb.tip.autonomy')))}
     </div>
 
     <div class="output-card">
       <div class="output-toolbar">
         <div class="toolbar-group">
-          <button type="button" class="chip ${!currentDiffMode && activeOutputTab === 'main' ? 'active' : ''}" id="btn-tab-main">升级结果</button>
-          ${r.upgradedPromptEn && r.upgradedPromptEn !== r.upgradedPrompt ? `<button type="button" class="chip ${!currentDiffMode && activeOutputTab === 'en' ? 'active' : ''}" id="btn-tab-en">英文版</button>` : ''}
-          <button type="button" class="chip ${currentDiffMode ? 'active' : ''}" id="btn-toggle-diff">前后对比</button>
+          <button type="button" class="chip ${!currentDiffMode && activeOutputTab === 'main' ? 'active' : ''}" id="btn-tab-main">${ctx.escapeHtml(ctx.t('wb.tab.main'))}</button>
+          ${r.upgradedPromptEn && r.upgradedPromptEn !== r.upgradedPrompt ? `<button type="button" class="chip ${!currentDiffMode && activeOutputTab === 'en' ? 'active' : ''}" id="btn-tab-en">${ctx.escapeHtml(ctx.t('wb.tab.en'))}</button>` : ''}
+          <button type="button" class="chip ${currentDiffMode ? 'active' : ''}" id="btn-toggle-diff">${ctx.escapeHtml(ctx.t('wb.tab.diff'))}</button>
         </div>
         <div class="toolbar-group">
-          ${lintAfter.errorCount > 0 || lintAfter.warnCount > 0 ? `<button type="button" class="btn-secondary" id="btn-autoclean-out">一键去味</button>` : ''}
-          <button type="button" class="btn-secondary" id="btn-rerun-menu" aria-haspopup="menu" aria-expanded="false">换模型重跑</button>
-          <button type="button" class="btn-secondary" id="btn-use-as-draft" title="把升级结果回填左侧输入框继续精修">作为底稿</button>
-          <button type="button" class="btn-secondary" id="btn-send-linter">送入质检仪</button>
-          <button type="button" class="btn-primary btn-compact-md" id="btn-copy-result">一键复制</button>
+          ${lintAfter.errorCount > 0 || lintAfter.warnCount > 0 ? `<button type="button" class="btn-secondary" id="btn-autoclean-out">${ctx.escapeHtml(ctx.t('wb.autoclean'))}</button>` : ''}
+          <button type="button" class="btn-secondary" id="btn-rerun-menu" aria-haspopup="menu" aria-expanded="false">${ctx.escapeHtml(ctx.t('wb.rerunBtn'))}</button>
+          <button type="button" class="btn-secondary" id="btn-use-as-draft" title="${ctx.escapeHtml(ctx.t('wb.useDraftTitle'))}">${ctx.escapeHtml(ctx.t('wb.useDraft'))}</button>
+          <button type="button" class="btn-secondary" id="btn-send-linter">${ctx.escapeHtml(ctx.t('wb.sendLinter'))}</button>
+          <button type="button" class="btn-primary btn-compact-md" id="btn-copy-result">${ctx.escapeHtml(ctx.t('wb.copyOne'))}</button>
         </div>
       </div>
       ${
         currentDiffMode
-          ? `<div class="diff-view">${renderDiffHtml(diffLines, ctx.escapeHtml)}</div>`
+          ? `<div class="diff-view">${renderDiffHtml(diffLines, ctx)}</div>`
           : `<pre class="output-pre" id="upgraded-output-text">${ctx.escapeHtml(displayedText)}</pre>`
       }
     </div>
@@ -1048,28 +1097,28 @@ function renderResultPane(ctx, { animateScores = false } = {}) {
     ${
       r.reasoningSummary
         ? `<details class="stream-reasoning-box mb-md">
-            <summary><span>模型思考过程（已折叠）</span><span class="kbd-hint">${r.reasoningSummary.length} 字</span></summary>
+            <summary><span>${ctx.escapeHtml(ctx.t('wb.reasoningFolded'))}</span><span class="kbd-hint">${ctx.escapeHtml(ctx.t('wb.reasoningChars', { n: r.reasoningSummary.length }))}</span></summary>
             <pre class="stream-reasoning-pre">${ctx.escapeHtml(r.reasoningSummary)}</pre>
           </details>`
         : ''
     }
 
     <div class="diag-strip mb-sm">
-      <span class="preset-label">启用算子：</span>
-      ${r.operatorsUsed.map((o) => `<span class="badge">${ctx.escapeHtml(o.name_zh)}</span>`).join('')}
+      <span class="preset-label">${ctx.escapeHtml(ctx.t('wb.opsUsed'))}</span>
+      ${r.operatorsUsed.map((o) => `<span class="badge">${ctx.escapeHtml(ctx.isEn() ? (o.name_en || o.name_zh) : o.name_zh)}</span>`).join('')}
     </div>
 
     <div class="breakdown-grid">
       <div class="mini-panel">
-        <h4>补了什么 (ADD)</h4>
+        <h4>${ctx.escapeHtml(ctx.t('wb.addTitle'))}</h4>
         <ul class="mini-list">
-          ${(r.changes.added.length ? r.changes.added : ['结构化保留核心需求']).map((a) => `<li>${ctx.escapeHtml(a)}</li>`).join('')}
+          ${(r.changes.added.length ? r.changes.added : [ctx.t('wb.addFallback')]).map((a) => `<li>${ctx.escapeHtml(a)}</li>`).join('')}
         </ul>
       </div>
       <div class="mini-panel">
-        <h4>删了什么 (REMOVE)</h4>
+        <h4>${ctx.escapeHtml(ctx.t('wb.removeTitle'))}</h4>
         <ul class="mini-list">
-          ${(r.changes.removed.length ? r.changes.removed : ['无明显冗余项']).map((a) => `<li>${ctx.escapeHtml(a)}</li>`).join('')}
+          ${(r.changes.removed.length ? r.changes.removed : [ctx.t('wb.removeFallback')]).map((a) => `<li>${ctx.escapeHtml(a)}</li>`).join('')}
         </ul>
       </div>
     </div>
@@ -1077,10 +1126,10 @@ function renderResultPane(ctx, { animateScores = false } = {}) {
     ${
       r.changes.injectedTerms?.length
         ? `<div class="mini-panel mb-md">
-            <h4>注入的高杠杆领域术语（点击查看释义）</h4>
+            <h4>${ctx.escapeHtml(ctx.t('wb.termsTitle'))}</h4>
             <div class="term-pills">
               ${r.changes.injectedTerms
-                .map((t, idx) => `<button type="button" class="term-pill" data-term-idx="${idx}">${ctx.escapeHtml(t.term)}${t.zh ? ` · ${ctx.escapeHtml(t.zh)}` : ''}</button>`)
+                .map((t, idx) => `<button type="button" class="term-pill" data-term-idx="${idx}">${ctx.escapeHtml(t.term)}${!ctx.isEn() && t.zh ? ` · ${ctx.escapeHtml(t.zh)}` : ''}</button>`)
                 .join('')}
             </div>
             <div id="term-detail-box" class="term-detail hidden"></div>
@@ -1091,10 +1140,10 @@ function renderResultPane(ctx, { animateScores = false } = {}) {
     ${
       r.changes.principlesApplied?.length
         ? `<div class="mini-panel mb-md">
-            <h4>关联工程原则</h4>
+            <h4>${ctx.escapeHtml(ctx.t('wb.principlesTitle'))}</h4>
             <ul class="mini-list">
               ${r.changes.principlesApplied
-                .map((p) => `<li><strong>${ctx.escapeHtml(p.title)}</strong>（${ctx.escapeHtml(p.zh)}）：${ctx.escapeHtml(p.rule)}</li>`)
+                .map((p) => `<li><strong>${ctx.escapeHtml(p.title)}</strong>${!ctx.isEn() && p.zh ? `（${ctx.escapeHtml(p.zh)}）` : ''}: ${ctx.escapeHtml(p.rule)}</li>`)
                 .join('')}
             </ul>
           </div>`
@@ -1104,11 +1153,11 @@ function renderResultPane(ctx, { animateScores = false } = {}) {
     ${
       r.clarifyingQuestion
         ? `<div class="question-box">
-            <strong>发出前可确认这 1 个问题</strong>
+            <strong>${ctx.escapeHtml(ctx.t('wb.questionTitle'))}</strong>
             <span>${ctx.escapeHtml(r.clarifyingQuestion)}</span>
             <div class="question-reply-row">
-              <input type="text" id="clarify-answer-input" placeholder="直接回答上面这个问题，回车或点击即可并入上下文重编译..." aria-label="回答关键问题" />
-              <button type="button" class="btn-primary btn-compact-md" id="btn-apply-clarify">补充并重新升级</button>
+              <input type="text" id="clarify-answer-input" placeholder="${ctx.escapeHtml(ctx.t('wb.questionPlaceholder'))}" aria-label="${ctx.escapeHtml(ctx.t('wb.questionAria'))}" />
+              <button type="button" class="btn-primary btn-compact-md" id="btn-apply-clarify">${ctx.escapeHtml(ctx.t('wb.questionBtn'))}</button>
             </div>
           </div>`
         : ''
@@ -1141,7 +1190,7 @@ function renderResultPane(ctx, { animateScores = false } = {}) {
   }
   const copyResultBtn = document.getElementById('btn-copy-result');
   copyResultBtn.addEventListener('click', () => {
-    ctx.copyText(displayedText, '升级版提示词已复制', copyResultBtn);
+    ctx.copyText(displayedText, ctx.t('wb.copied'), copyResultBtn);
   });
   const useDraftBtn = document.getElementById('btn-use-as-draft');
   if (useDraftBtn) {
@@ -1149,11 +1198,11 @@ function renderResultPane(ctx, { animateScores = false } = {}) {
       const rawInput = document.getElementById('raw-prompt-input');
       if (!rawInput) return;
       rawInput.value = displayedText;
-      document.getElementById('raw-char-count').textContent = `${rawInput.value.length} 字符`;
+      document.getElementById('raw-char-count').textContent = ctx.t('wb.chars', { count: rawInput.value.length });
       pulseInput(rawInput);
       saveDraftNow();
       rawInput.focus();
-      ctx.showToast('已作为底稿回填左侧，可继续精修');
+      ctx.showToast(ctx.t('wb.useDraftDone'));
     });
   }
   if (animateScores) {
@@ -1169,17 +1218,19 @@ function renderResultPane(ctx, { animateScores = false } = {}) {
     const submitClarify = () => {
       const ans = clarifyInput.value.trim();
       if (!ans) {
-        ctx.showToast('请先输入你的回答');
+        ctx.showToast(ctx.t('wb.questionEmpty'));
         clarifyInput.focus();
         return;
       }
       const extraInput = document.getElementById('opt-extra');
       if (extraInput) {
-        const snippet = `补充确认（${r.clarifyingQuestion}）：${ans}`;
-        extraInput.value = extraInput.value.trim() ? `${extraInput.value.trim()}；${snippet}` : snippet;
+        const snippet = ctx.isEn()
+          ? `Clarification (${r.clarifyingQuestion}): ${ans}`
+          : `补充确认（${r.clarifyingQuestion}）：${ans}`;
+        extraInput.value = extraInput.value.trim() ? `${extraInput.value.trim()}; ${snippet}` : snippet;
       }
       saveDraftNow();
-      ctx.showToast('已并入补充上下文，正在重新升级...');
+      ctx.showToast(ctx.t('wb.questionApplied'));
       runTransform(ctx);
     };
     applyClarifyBtn.addEventListener('click', submitClarify);
@@ -1205,7 +1256,7 @@ function renderResultPane(ctx, { animateScores = false } = {}) {
         r.lint.after = data.afterLint;
         r.scores.after.antiSlop = data.afterLint.score;
         renderResultPane(ctx);
-        ctx.showToast(`已执行 ${data.appliedFixes.length} 项机械去味`);
+        ctx.showToast(ctx.t('wb.autocleanDone', { count: data.appliedFixes.length }));
       }
     });
   }
@@ -1215,7 +1266,7 @@ function renderResultPane(ctx, { animateScores = false } = {}) {
       const t = r.changes.injectedTerms[Number(pill.dataset.termIdx)];
       const box = document.getElementById('term-detail-box');
       if (!t || !box) return;
-      box.innerHTML = `<strong>${ctx.escapeHtml(t.term)}</strong>${t.zh ? `（${ctx.escapeHtml(t.zh)}）` : ''}：${ctx.escapeHtml(t.definition)}${t.usage_example ? `<br><code>${ctx.escapeHtml(t.usage_example)}</code>` : ''}`;
+      box.innerHTML = `<strong>${ctx.escapeHtml(t.term)}</strong>${t.zh ? ` (${ctx.escapeHtml(t.zh)})` : ''}: ${ctx.escapeHtml(t.definition)}${t.usage_example ? `<br><code>${ctx.escapeHtml(t.usage_example)}</code>` : ''}`;
       box.classList.remove('hidden');
     });
   }

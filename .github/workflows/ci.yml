@@ -7,35 +7,46 @@ on:
 
 jobs:
   test:
-    name: Test (Node ${{ matrix.node }} / ${{ matrix.os }})
+    name: Test & CSS Audit (Node ${{ matrix.node }} / ${{ matrix.os }})
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
       matrix:
         os: [ubuntu-latest, windows-latest]
-        node: [20, 22]
+        node: [20, 22, 24]
     defaults:
       run:
         working-directory: app
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
           node-version: ${{ matrix.node }}
-      - name: Run engine and server tests
+      - name: Run engine, server, CLI and MCP tests
         run: npm test
+      - name: Run CSS token & inline-style audit
+        run: npm run audit:css
 
-  desktop-syntax:
-    name: Desktop syntax check
+  syntax-and-pages:
+    name: Syntax checks & Pages build
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
           node-version: 22
-      - name: Syntax check desktop entry and scripts
+      - name: Syntax check desktop, CLI, MCP, and scripts
         run: |
           node --check desktop/main.mjs
           node --check desktop/preload.cjs
           node --check desktop/scripts/build-fast.mjs
           node --check desktop/scripts/prepare-bundle.mjs
+          node --check app/cli.mjs
+          node --check app/mcp-server.mjs
+          node --check scripts/build-pages.mjs
+      - name: Verify GitHub Pages bundle builds cleanly
+        run: |
+          node scripts/build-pages.mjs
+          test -f dist-pages/index.html
+          test -f dist-pages/data/bundle.json
+          test -f dist-pages/demo-entry.js

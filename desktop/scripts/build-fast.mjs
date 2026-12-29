@@ -10,6 +10,7 @@ const DESKTOP_DIR = path.resolve(__dirname, '..');
 const DIST_DIR = path.join(DESKTOP_DIR, 'dist');
 const KB_SRC = path.resolve(DESKTOP_DIR, '../knowledge-base/structured');
 const MANIFEST_SRC = path.resolve(DESKTOP_DIR, '../sources/manifest.json');
+const PRESETS_SRC = path.resolve(DESKTOP_DIR, '../docs/presets');
 
 function parseArgs(argv) {
   const opts = { tag: 'v6', portable: false, clean: false };
@@ -180,13 +181,16 @@ async function main() {
   await asar.createPackage(stageDir, asarOut);
   removePath(stageDir);
 
-  // 6. Refresh extraResources (knowledge-base & sources manifest)
+  // 6. Refresh extraResources (knowledge-base, sources manifest & presets)
   const kbDst = path.join(fastDir, 'resources', 'knowledge-base', 'structured');
   removePath(kbDst);
   copyDir(KB_SRC, kbDst);
   const manifestDst = path.join(fastDir, 'resources', 'sources', 'manifest.json');
   fs.mkdirSync(path.dirname(manifestDst), { recursive: true });
   if (fs.existsSync(MANIFEST_SRC)) fs.copyFileSync(MANIFEST_SRC, manifestDst);
+  const presetsDst = path.join(fastDir, 'resources', 'presets');
+  removePath(presetsDst);
+  if (fs.existsSync(PRESETS_SRC)) copyDir(PRESETS_SRC, presetsDst);
 
   // 7. Verify SHA256 inside packed asar
   console.log('Verifying packed app.asar contents...');

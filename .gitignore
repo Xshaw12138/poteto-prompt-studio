@@ -6,6 +6,7 @@ desktop/node_modules/
 desktop/dist/
 desktop/app-bundle/
 desktop/.asar-stage/
+dist-pages/
 *.exe
 *.asar
 

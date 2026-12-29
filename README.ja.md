@@ -11,10 +11,13 @@
 
 [![License](https://img.shields.io/github/license/Xshaw12138/poteto-prompt-studio)](LICENSE)
 [![Release](https://img.shields.io/github/v/release/Xshaw12138/poteto-prompt-studio)](https://github.com/Xshaw12138/poteto-prompt-studio/releases/latest)
+[![Live Demo](https://img.shields.io/badge/Live%20Demo-GitHub%20Pages-c85221)](https://xshaw12138.github.io/poteto-prompt-studio/)
 [![CI](https://github.com/Xshaw12138/poteto-prompt-studio/actions/workflows/ci.yml/badge.svg)](https://github.com/Xshaw12138/poteto-prompt-studio/actions/workflows/ci.yml)
 [![Node](https://img.shields.io/badge/node-%3E%3D20-339933?logo=node.js&logoColor=white)](https://nodejs.org/)
-[![Platform](https://img.shields.io/badge/platform-Windows%20%7C%20Web-0078D6)](https://github.com/Xshaw12138/poteto-prompt-studio/releases/latest)
+[![Platform](https://img.shields.io/badge/platform-Windows%20%7C%20macOS%20%7C%20Linux%20%7C%20Web-0078D6)](https://github.com/Xshaw12138/poteto-prompt-studio/releases/latest)
 [![Stars](https://img.shields.io/github/stars/Xshaw12138/poteto-prompt-studio?style=social)](https://github.com/Xshaw12138/poteto-prompt-studio)
+
+> **[オンラインデモを試す（Live Demo）→](https://xshaw12138.github.io/poteto-prompt-studio/)**（ブラウザ内で完全オフライン動作・インストール / API キー不要）
 
 ## スクリーンショット
 
@@ -64,9 +67,11 @@ Poteto Prompt Studio は、Windows デスクトップ版と依存ゼロの Web �
 - **任意の LLM による深い書き換え:** OpenAI 互換 API（DeepSeek、OpenAI、OpenRouter、ローカル Ollama、各種中継ゲートウェイ）、Anthropic Claude、Google Gemini に対応。SSE ストリーミング、思考過程の表示、トークン数とレイテンシ表示、複数プロファイル管理、ワンクリック切り替え、結果カードからの再実行比較、コンテキストウィンドウ / 最大出力 / 推論強度の調整、ゲートウェイフォールバック、モデル一覧取得を備えています。
 - **根拠が見える出力:** 検出した症状バッジ、適用オペレーター、5 軸の前後スコア（意図・深さ・検証・AI 臭さ排除・自律バランス）、行単位 Diff、任意のトレードオフ確認質問（1 問）を表示します。
 - **AI 臭さリンターと履歴:** 英語・中国語の定型表現をハイライト検出し、ワンクリックで自動クリーンアップできます。変換履歴もローカルに保存されます。
-- **カスタムナレッジベースと安全な LAN 共有:** 独自の用語・テンプレート・禁止ワードを追加でき、オフラインエンジンですぐに反映されます。LAN 共有時はリモートクライアントからのナレッジベース編集が既定で読み取り専用になります。
-- **プライバシー重視のバックアップ:** API キーはローカルのブラウザ / アプリの `localStorage` のみに保存され、ローカルサーバーは CORS 回避の中継のみでディスクに書き出しません。JSON スナップショット書き出し時には API キーを自動で伏せ字化します。
-- **Windows デスクトップ版と快適な操作感:** 単一ファイルのポータブル `.exe` に、カスタムタイトルバー、LAN アドレスコピー付きトレイメニュー、グローバルホットキー `Alt+Shift+P`、クリップボード取り込みバナー、任意のサイレント自動起動、ライト/ダークのグラスモーフィズムテーマ、スライド式タブ切替、WCAG AA コントラスト検証、キーボードショートカット（`Ctrl+Enter`、`Ctrl+1`〜`Ctrl+4`）を備えています。
+- **カスタムナレッジベース・プリセットパック・安全な LAN 共有:** 独自の用語・テンプレート・禁止ワードを追加できるほか、3 種のプリセットパック（`docs/presets/`：フロントエンド UI・バックエンド性能・技術文書）をワンクリックで取り込めます。LAN 共有時は既定で読み取り専用保護が有効です。
+- **プライバシー重視のバックアップ:** API キーはローカルの `localStorage` のみに保存され、サーバーは中継のみでディスクに書き出しません。JSON スナップショット出力時に自動伏せ字化されます。
+- **中英バイリンガル UI とブラウザデモ:** 上部ボタンで中国語 / 英語をリロードなしで切り替え可能。GitHub Pages 上でそのまま試せる Live Demo も用意しています。
+- **CLI と依存ゼロ MCP Server:** ターミナルから `poteto-prompt upgrade / lint / serve` を実行できるほか、`poteto-prompt mcp` で Cursor・Claude Code・Antigravity と連携できます。
+- **デスクトップ版・手動更新確認:** 単一ファイルのポータブル `.exe`（`v*` タグで Windows / macOS / Linux を自動ビルド）、手動の**更新確認**と GitHub リンク、`Alt+Shift+P`、クリップボードバナー、WCAG AA ライト/ダークテーマを備えています。
 
 ## 実際の変換例（オフラインエンジン出力）
 
@@ -199,14 +204,38 @@ poteto-prompt-studio/
 └── SECURITY.md
 ```
 
+## CLI・MCP Server モード
+
+`app/` には依存ゼロの CLI（`app/cli.mjs`）と stdio JSON-RPC MCP サーバー（`app/mcp-server.mjs`）を同梱しています。
+
+```bash
+node app/cli.mjs upgrade --lang en "Make this export endpoint a bit faster"
+node app/cli.mjs lint --clean "Great question! Let us delve into this crucial tool."
+node app/cli.mjs serve --port 3456 --lan-readonly
+```
+
+MCP 設定例（ツール：`upgrade_prompt` / `diagnose_prompt` / `lint_anti_slop` / `search_knowledge_base`）:
+
+```json
+{
+  "mcpServers": {
+    "poteto-prompt-studio": {
+      "command": "node",
+      "args": ["/path/to/poteto-prompt-studio/app/cli.mjs", "mcp"]
+    }
+  }
+}
+```
+
 ### テスト実行
 
 ```bash
 cd app
 npm test
+npm run audit:css
 ```
 
-オフライン規則エンジン、AI 臭さリンター、LLM レスポンス / ストリーミング処理、HTTP サーバー API をカバーする 34 件の自動テストを実行します。
+オフライン規則エンジン、AI 臭さリンター、LLM 処理、HTTP API、更新確認、プリセット、CLI、MCP、GitHub Pages ビルドを検証する 40 件の自動テストと CSS トークン監査を実行します。
 
 <a id="sponsor"></a>
 ## スポンサー / 応援

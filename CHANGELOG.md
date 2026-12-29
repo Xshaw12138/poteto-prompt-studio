@@ -2,6 +2,19 @@
 
 All notable changes to Poteto Prompt Studio are documented in this file.
 
+## Unreleased
+
+### Added
+
+- **GitHub Pages Live Demo:** static zero-install browser build (`scripts/build-pages.mjs`, `.github/workflows/pages.yml`) running the real offline engine, anti-slop linter, and `localStorage`-backed custom KB directly in the browser.
+- **ZH / EN bilingual UI:** top-bar one-click language toggle (`app/public/js/i18n.js`) translating all tabs, controls, settings, quick examples, diagnostics, linter, history, and menus without reloading.
+- **Starter custom KB preset packs:** 3 curated one-click importable JSON packs under `docs/presets/` (Frontend UI & Interaction Craft, Backend Perf & Reliability, Technical Writing & Unslop), exposed via `GET /api/presets` and importable from both Custom KB and Settings.
+- **CLI & zero-dependency stdio MCP server:** `app/cli.mjs` (`upgrade`, `lint`, `serve`, `mcp`) and `app/mcp-server.mjs` exposing `upgrade_prompt`, `diagnose_prompt`, `lint_anti_slop`, and `search_knowledge_base` to Cursor, Claude Code, and Antigravity.
+- **Manual in-app update check & open-source menu:** unified top-right menu for Web, Demo, and Desktop with manual GitHub Releases check (`GET /api/check-update` & `app/engine/update-checker.mjs`), repository, issues, and download links; also added to the Electron tray menu.
+- **Automated multi-platform Release CI & CSS token audit gate:** `.github/workflows/release.yml` builds Windows, macOS, and Linux artifacts with `SHA256SUMS.txt` on `v*` tags; `npm run audit:css` runs inside CI on Node 20, 22, and 24 (Ubuntu & Windows).
+- **Social preview card & package metadata:** added `docs/social-preview.png` (`1280x640`) and complete license/repository/homepage/bin metadata in `app/package.json` and `desktop/package.json`.
+- **Expanded automated tests:** 40 passing tests covering update checker, preset packs, CLI, MCP server, and static Pages build.
+
 ## v1.0.0 - 2026-12-29
 
 ### Initial Public Release

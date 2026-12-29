@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Poteto Prompt Studio · 提示词升级工作台</title>
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0' stop-color='%23c85221'/%3E%3Cstop offset='1' stop-color='%239a3812'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='32' height='32' rx='8' fill='url(%23g)'/%3E%3Crect x='9' y='9' width='14' height='14' rx='2.5' fill='none' stroke='%23ffffff' stroke-width='2.6'/%3E%3C/svg%3E" />
-  <link rel="stylesheet" href="/styles.css" />
+  <link rel="stylesheet" href="./styles.css" />
 </head>
 <body>
   <header class="topbar">
@@ -14,37 +14,38 @@
         <span class="brand-mark" aria-hidden="true"></span>
         <div class="brand-text">
           <span class="brand-title">Poteto Prompt Studio</span>
-          <span class="brand-sub">Lauren Tan 方法论 · 提示词升级工作台</span>
+          <span class="brand-sub" data-i18n="app.subtitle">Lauren Tan 方法论 · 提示词升级工作台</span>
         </div>
       </div>
 
-      <nav class="nav-tabs" id="nav-tabs" role="tablist" aria-label="主导航">
+      <nav class="nav-tabs" id="nav-tabs" role="tablist" aria-label="主导航" data-i18n-aria="nav.aria">
         <span class="nav-pill-glider" id="nav-pill-glider" aria-hidden="true"></span>
-        <button class="nav-tab active" data-view="workbench" role="tab" aria-selected="true" title="转化工作台 (Ctrl+1)">转化工作台</button>
-        <button class="nav-tab" data-view="patterns" role="tab" aria-selected="false" title="模式库 (Ctrl+2)">模式库 <span class="nav-count" id="nav-patterns-count">29</span></button>
-        <button class="nav-tab" data-view="lexicon" role="tab" aria-selected="false" title="词库与原则 (Ctrl+3)">词库与原则 <span class="nav-count" id="nav-vocab-count">54</span></button>
-        <button class="nav-tab" data-view="linter" role="tab" aria-selected="false" title="去 AI 味质检 & 历史 (Ctrl+4)">去 AI 味质检 &amp; 历史</button>
+        <button class="nav-tab active" data-view="workbench" role="tab" aria-selected="true" title="转化工作台 (Ctrl+1)" data-i18n-title="nav.workbench.title"><span data-i18n="nav.workbench">转化工作台</span></button>
+        <button class="nav-tab" data-view="patterns" role="tab" aria-selected="false" title="模式库 (Ctrl+2)" data-i18n-title="nav.patterns.title"><span data-i18n="nav.patterns">模式库</span> <span class="nav-count" id="nav-patterns-count">29</span></button>
+        <button class="nav-tab" data-view="lexicon" role="tab" aria-selected="false" title="词库与原则 (Ctrl+3)" data-i18n-title="nav.lexicon.title"><span data-i18n="nav.lexicon">词库与原则</span> <span class="nav-count" id="nav-vocab-count">54</span></button>
+        <button class="nav-tab" data-view="linter" role="tab" aria-selected="false" title="去 AI 味质检 & 历史 (Ctrl+4)" data-i18n-title="nav.linter.title"><span data-i18n="nav.linter">去 AI 味质检 &amp; 历史</span></button>
       </nav>
 
       <div class="topbar-actions">
         <div class="engine-split">
-          <button class="engine-pill" id="btn-open-settings" title="配置引擎与大模型 API">
+          <button class="engine-pill" id="btn-open-settings" title="配置引擎与大模型 API" data-i18n-title="engine.open.title">
             <span class="status-dot" id="engine-dot"></span>
             <span id="engine-pill-label">离线规则引擎</span>
           </button>
-          <button class="engine-quick-btn" id="btn-profile-quick" type="button" title="快速切换离线引擎或已保存的模型档案" aria-label="快速切换引擎与模型档案" aria-haspopup="menu" aria-expanded="false">
+          <button class="engine-quick-btn" id="btn-profile-quick" type="button" title="快速切换离线引擎或已保存的模型档案" aria-label="快速切换引擎与模型档案" data-i18n-title="engine.quick.title" data-i18n-aria="engine.quick.aria" aria-haspopup="menu" aria-expanded="false">
             <svg class="chevron-svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
               <polyline points="6 9 12 15 18 9"></polyline>
             </svg>
           </button>
         </div>
-        <button class="icon-btn" id="btn-theme-toggle" title="切换亮色 / 暗色主题" aria-label="切换主题">
+        <button class="icon-btn lang-toggle-btn" id="btn-lang-toggle" type="button" title="Switch to English" aria-label="切换到英文界面">EN</button>
+        <button class="icon-btn" id="btn-theme-toggle" title="切换亮色 / 暗色主题" aria-label="切换主题" data-i18n-title="theme.title" data-i18n-aria="theme.aria">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" id="theme-icon">
             <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path>
           </svg>
         </button>
-        <div class="desktop-menu-wrap hidden" id="desktop-menu-wrap">
-          <button class="icon-btn" id="btn-desktop-menu" type="button" title="应用与局域网菜单" aria-label="应用菜单" aria-haspopup="menu" aria-expanded="false">
+        <div class="desktop-menu-wrap" id="desktop-menu-wrap">
+          <button class="icon-btn" id="btn-desktop-menu" type="button" title="应用、更新与开源菜单" aria-label="应用菜单" data-i18n-title="menu.title" data-i18n-aria="menu.aria" aria-haspopup="menu" aria-expanded="false">
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
               <line x1="4" y1="7" x2="20" y2="7"></line>
               <line x1="4" y1="12" x2="20" y2="12"></line>
@@ -56,9 +57,9 @@
     </div>
   </header>
 
-  <div class="desktop-menu-popover hidden" id="desktop-menu-popover" role="menu" aria-label="桌面应用菜单"></div>
-  <div class="engine-popover hidden" id="engine-popover" role="menu" aria-label="引擎与模型档案快切"></div>
-  <div class="engine-popover rerun-popover hidden" id="rerun-popover" role="menu" aria-label="选择引擎或档案重跑"></div>
+  <div class="desktop-menu-popover hidden" id="desktop-menu-popover" role="menu" aria-label="应用与开源菜单" data-i18n-aria="menu.pop.aria"></div>
+  <div class="engine-popover hidden" id="engine-popover" role="menu" aria-label="引擎与模型档案快切" data-i18n-aria="engine.pop.aria"></div>
+  <div class="engine-popover rerun-popover hidden" id="rerun-popover" role="menu" aria-label="选择引擎或档案重跑" data-i18n-aria="wb.rerun.switch"></div>
 
   <main class="main-container">
     <section id="view-workbench" class="view active"></section>
@@ -71,62 +72,62 @@
     <div class="modal">
       <div class="modal-header">
         <div>
-          <h2 id="settings-title">引擎与大模型 API 设置</h2>
-          <p class="modal-sub">离线规则引擎零 Key 即开即用；接入大模型可做更贴合语义的深度改写。</p>
+          <h2 id="settings-title" data-i18n="settings.title">引擎与大模型 API 设置</h2>
+          <p class="modal-sub" id="settings-sub" data-i18n="settings.sub">离线规则引擎零 Key 即开即用；接入大模型可做更贴合语义的深度改写。</p>
         </div>
-        <button class="icon-btn" id="btn-close-settings" aria-label="关闭设置">
+        <button class="icon-btn" id="btn-close-settings" aria-label="关闭设置" data-i18n-aria="settings.close.aria">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
         </button>
       </div>
 
       <div class="modal-body">
-        <div class="segmented" id="mode-segmented" data-active-mode="offline" role="group" aria-label="转化引擎模式">
+        <div class="segmented" id="mode-segmented" data-active-mode="offline" role="group" aria-label="转化引擎模式" data-i18n-aria="settings.mode.aria">
           <span class="seg-glider" aria-hidden="true"></span>
-          <button type="button" class="seg-btn active" data-mode="offline">离线规则引擎（零 Key）</button>
-          <button type="button" class="seg-btn" data-mode="llm">大模型 API 深度改写</button>
+          <button type="button" class="seg-btn active" data-mode="offline" data-i18n="settings.mode.offline">离线规则引擎（零 Key）</button>
+          <button type="button" class="seg-btn" data-mode="llm" data-i18n="settings.mode.llm">大模型 API 深度改写</button>
         </div>
 
         <div id="llm-config-panel" class="llm-panel hidden">
           <div class="profile-bar">
             <div class="profile-bar-head">
-              <label for="cfg-profile-select">配置档案</label>
+              <label for="cfg-profile-select" data-i18n="settings.profile.label">配置档案</label>
               <div class="row-gap-sm">
-                <button type="button" class="btn-ghost-sm" id="btn-profile-add">+ 新建档案</button>
-                <button type="button" class="btn-ghost-sm text-danger" id="btn-profile-del">删除</button>
+                <button type="button" class="btn-ghost-sm" id="btn-profile-add" data-i18n="settings.profile.add">+ 新建档案</button>
+                <button type="button" class="btn-ghost-sm text-danger" id="btn-profile-del" data-i18n="settings.profile.del">删除</button>
               </div>
             </div>
             <div class="form-grid-2">
-              <select id="cfg-profile-select" aria-label="选择已保存的模型档案"></select>
-              <input type="text" id="cfg-profile-name" placeholder="档案名称，如 中转站-DeepSeek" aria-label="档案名称" />
+              <select id="cfg-profile-select" aria-label="选择已保存的模型档案" data-i18n-aria="settings.profile.selectAria"></select>
+              <input type="text" id="cfg-profile-name" placeholder="档案名称，如 中转站-DeepSeek" aria-label="档案名称" data-i18n-placeholder="settings.profile.namePlaceholder" data-i18n-aria="settings.profile.nameAria" />
             </div>
           </div>
 
           <div class="field-group">
-            <label>常用服务预设</label>
+            <label data-i18n="settings.presets.label">常用服务预设</label>
             <div class="preset-chips" id="llm-presets">
               <button type="button" class="chip" data-preset="deepseek">DeepSeek</button>
               <button type="button" class="chip" data-preset="openai">OpenAI</button>
               <button type="button" class="chip" data-preset="openrouter">OpenRouter</button>
               <button type="button" class="chip" data-preset="anthropic">Anthropic Claude</button>
               <button type="button" class="chip" data-preset="gemini">Google Gemini</button>
-              <button type="button" class="chip" data-preset="ollama">Ollama (本地)</button>
+              <button type="button" class="chip" data-preset="ollama" data-i18n="settings.preset.ollama">Ollama (本地)</button>
             </div>
           </div>
 
           <div class="form-grid-2">
             <div class="field-group">
-              <label for="cfg-provider">协议类型</label>
+              <label for="cfg-provider" data-i18n="settings.provider.label">协议类型</label>
               <select id="cfg-provider">
-                <option value="openai-compatible">OpenAI 兼容（DeepSeek/OpenAI/Ollama 等）</option>
-                <option value="anthropic">Anthropic Messages API</option>
-                <option value="gemini">Google Gemini API</option>
+                <option value="openai-compatible" data-i18n="settings.provider.openai">OpenAI 兼容（DeepSeek/OpenAI/Ollama 等）</option>
+                <option value="anthropic" data-i18n="settings.provider.anthropic">Anthropic Messages API</option>
+                <option value="gemini" data-i18n="settings.provider.gemini">Google Gemini API</option>
               </select>
             </div>
             <div class="field-group">
-              <label for="cfg-model">模型名称</label>
+              <label for="cfg-model" data-i18n="settings.model.label">模型名称</label>
               <div class="input-with-btn">
-                <input type="text" id="cfg-model" placeholder="如 deepseek-chat / gpt-4.1" />
-                <button type="button" class="btn-secondary" id="btn-fetch-models">获取模型</button>
+                <input type="text" id="cfg-model" placeholder="如 deepseek-chat / gpt-4.1" data-i18n-placeholder="settings.model.placeholder" />
+                <button type="button" class="btn-secondary" id="btn-fetch-models" data-i18n="settings.fetchModels">获取模型</button>
               </div>
             </div>
           </div>
@@ -134,16 +135,16 @@
           <div id="fetched-models-wrap" class="fetched-models hidden"></div>
 
           <div class="field-group">
-            <label for="cfg-baseurl">Base URL</label>
-            <input type="text" id="cfg-baseurl" placeholder="如 https://api.deepseek.com/v1" />
+            <label for="cfg-baseurl" data-i18n="settings.baseUrl.label">Base URL</label>
+            <input type="text" id="cfg-baseurl" placeholder="如 https://api.deepseek.com/v1" data-i18n-placeholder="settings.baseUrl.placeholder" />
           </div>
 
           <div class="form-grid-2">
             <div class="field-group">
-              <label for="cfg-apikey">API Key（本地 Ollama 可留空）</label>
+              <label for="cfg-apikey" data-i18n="settings.apiKey.label">API Key（本地 Ollama 可留空）</label>
               <div class="input-with-btn">
                 <input type="password" id="cfg-apikey" placeholder="sk-..." autocomplete="off" />
-                <button type="button" class="btn-ghost-sm" id="btn-toggle-key">显示</button>
+                <button type="button" class="btn-ghost-sm" id="btn-toggle-key" data-i18n="settings.show">显示</button>
               </div>
             </div>
             <div class="field-group">
@@ -154,54 +155,54 @@
 
           <div class="form-grid-3">
             <div class="field-group">
-              <label for="cfg-ctx-preset">上下文窗口 (K)</label>
+              <label for="cfg-ctx-preset" data-i18n="settings.ctx.label">上下文窗口 (K)</label>
               <select id="cfg-ctx-preset">
-                <option value="0">自动（不限）</option>
+                <option value="0" data-i18n="settings.ctx.auto">自动（不限）</option>
                 <option value="32">32K</option>
                 <option value="64">64K</option>
                 <option value="128">128K</option>
                 <option value="200">200K</option>
                 <option value="256">256K</option>
                 <option value="1024">1024K (1M)</option>
-                <option value="custom">自定义</option>
+                <option value="custom" data-i18n="settings.custom">自定义</option>
               </select>
-              <input type="number" id="cfg-ctx-custom" class="inline-custom-num hidden" min="1" max="10000" step="1" placeholder="输入 K 数" />
+              <input type="number" id="cfg-ctx-custom" class="inline-custom-num hidden" min="1" max="10000" step="1" placeholder="输入 K 数" data-i18n-placeholder="settings.customK.placeholder" />
             </div>
             <div class="field-group">
-              <label for="cfg-out-preset">最大输出 (K)</label>
+              <label for="cfg-out-preset" data-i18n="settings.out.label">最大输出 (K)</label>
               <select id="cfg-out-preset">
-                <option value="0">自动（不限制）</option>
+                <option value="0" data-i18n="settings.out.auto">自动（不限制）</option>
                 <option value="4">4K</option>
                 <option value="8">8K</option>
                 <option value="16">16K</option>
                 <option value="32">32K</option>
                 <option value="64">64K</option>
-                <option value="custom">自定义</option>
+                <option value="custom" data-i18n="settings.custom">自定义</option>
               </select>
-              <input type="number" id="cfg-out-custom" class="inline-custom-num hidden" min="1" max="1024" step="1" placeholder="输入 K 数" />
+              <input type="number" id="cfg-out-custom" class="inline-custom-num hidden" min="1" max="1024" step="1" placeholder="输入 K 数" data-i18n-placeholder="settings.customK.placeholder" />
             </div>
             <div class="field-group">
-              <label for="cfg-reasoning">推理力度（可选）</label>
+              <label for="cfg-reasoning" data-i18n="settings.reasoning.label">推理力度（可选）</label>
               <select id="cfg-reasoning">
-                <option value="">默认（不传参）</option>
-                <option value="low">低 (low)</option>
-                <option value="medium">中 (medium)</option>
-                <option value="high">高 (high)</option>
-                <option value="none">关闭 (none)</option>
+                <option value="" data-i18n="settings.reasoning.default">默认（不传参）</option>
+                <option value="low" data-i18n="settings.reasoning.low">低 (low)</option>
+                <option value="medium" data-i18n="settings.reasoning.medium">中 (medium)</option>
+                <option value="high" data-i18n="settings.reasoning.high">高 (high)</option>
+                <option value="none" data-i18n="settings.reasoning.none">关闭 (none)</option>
               </select>
             </div>
           </div>
 
-          <div class="field-hint">
+          <div class="field-hint" data-i18n="settings.reasoning.hint">
             提示：推理模型（如 deepseek-v4.1-flash / R1）建议将「最大输出」设为「自动（不限制）」或 16K 到 32K，或将「推理力度」调为低。
           </div>
 
-          <div class="privacy-note">
+          <div class="privacy-note" data-i18n="settings.privacy">
             隐私说明：API Key 仅保存在各自浏览器的 localStorage，请求经服务端转发（解决浏览器跨域），服务端不写入磁盘或日志。
           </div>
 
           <div class="test-row">
-            <button type="button" class="btn-secondary" id="btn-test-llm">测试连通性</button>
+            <button type="button" class="btn-secondary" id="btn-test-llm" data-i18n="settings.testBtn">测试连通性</button>
             <span id="llm-test-status" class="test-status"></span>
           </div>
         </div>
@@ -209,31 +210,31 @@
         <div class="backup-panel" id="backup-panel">
           <div class="backup-panel-head">
             <div>
-              <div class="backup-title">工作区备份与迁移</div>
-              <div class="backup-sub">打包导出或还原模型档案、我的定制库与转化历史。</div>
+              <div class="backup-title" data-i18n="settings.backup.title">工作区备份与迁移</div>
+              <div class="backup-sub" data-i18n="settings.backup.sub">打包导出或还原模型档案、我的定制库、扩展包与转化历史。</div>
             </div>
           </div>
           <label class="backup-checkbox-row" for="chk-backup-redact">
             <input type="checkbox" id="chk-backup-redact" checked />
-            <span>导出时脱敏 API Key（推荐分享词库或换机前开启）</span>
+            <span data-i18n="settings.backup.redact">导出时脱敏 API Key（推荐分享词库或换机前开启）</span>
           </label>
           <div class="backup-actions">
-            <button type="button" class="btn-secondary" id="btn-export-snapshot">导出全量快照 (JSON)</button>
-            <button type="button" class="btn-secondary" id="btn-import-snapshot">导入快照还原</button>
+            <button type="button" class="btn-secondary" id="btn-export-snapshot" data-i18n="settings.backup.export">导出全量快照 (JSON)</button>
+            <button type="button" class="btn-secondary" id="btn-import-snapshot" data-i18n="settings.backup.import">导入快照 / 扩展包</button>
             <input type="file" id="input-import-snapshot" class="hidden" accept=".json,application/json" />
           </div>
         </div>
       </div>
 
       <div class="modal-footer">
-        <button type="button" class="btn-secondary" id="btn-cancel-settings">取消</button>
-        <button type="button" class="btn-primary" id="btn-save-settings">保存设置</button>
+        <button type="button" class="btn-secondary" id="btn-cancel-settings" data-i18n="settings.cancel">取消</button>
+        <button type="button" class="btn-primary" id="btn-save-settings" data-i18n="settings.save">保存设置</button>
       </div>
     </div>
   </div>
 
   <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
 
-  <script type="module" src="/js/app.js"></script>
+  <script type="module" src="./js/app.js"></script>
 </body>
 </html>

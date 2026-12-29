@@ -1,0 +1,81 @@
+{
+  "schema": "poteto_kb_preset_v1",
+  "id": "technical-writing-unslop",
+  "name_zh": "技术写作与文档去 AI 味包",
+  "name_en": "Technical Writing & Unslop",
+  "description_zh": "5 个文档架构术语、2 个 RFC/复盘改写模式与 12 条高频写作套话禁词，让文档直接、可证伪、无废话。",
+  "description_en": "5 documentation craft terms, 2 RFC/postmortem patterns, and 12 writing slop phrases for direct, falsifiable technical prose.",
+  "customKb": {
+    "terms": [
+      {
+        "id": "preset-tw-diataxis",
+        "term": "Diátaxis quadrant",
+        "zh": "Diátaxis 文档象限",
+        "domain": "agent_meta",
+        "definition": "Separate tutorials, how-to guides, reference, and explanation instead of mixing all four on one page.",
+        "prompt_effect": "Immediately fixes bloated READMEs and onboarding docs.",
+        "usage_example": "Assign this page to one Diátaxis quadrant (how-to guide) and split background theory into a linked explanation."
+      },
+      {
+        "id": "preset-tw-inverted-pyramid",
+        "term": "inverted pyramid",
+        "zh": "倒金字塔结构",
+        "domain": "agent_meta",
+        "definition": "State the decision, conclusion, or fix in the very first sentence; put supporting evidence and history below.",
+        "prompt_effect": "Eliminates throat-clearing intros and buries zero decisions.",
+        "usage_example": "Rewrite the RFC summary using an inverted pyramid: decision, cost, and rollback plan in the first 3 lines."
+      },
+      {
+        "id": "preset-tw-information-scent",
+        "term": "information scent",
+        "zh": "信息气味",
+        "domain": "ux_frontend",
+        "definition": "Write headings and link labels that let readers predict exact section contents before clicking.",
+        "prompt_effect": "Replaces vague titles like 'Notes' or 'More Info' with scannable action headers.",
+        "usage_example": "Improve information scent by renaming 'Overview' and 'Details' to match the concrete task each section answers."
+      },
+      {
+        "id": "preset-tw-falsifiable-claim",
+        "term": "falsifiable claim",
+        "zh": "可证伪陈述",
+        "domain": "testing_perf",
+        "definition": "Write claims with explicit numbers, scope, and failure conditions that someone else can check or disprove.",
+        "prompt_effect": "Replaces empty marketing adjectives with testable engineering statements.",
+        "usage_example": "Turn 'much faster startup' into a falsifiable claim stating hardware, sample count, and cold-start median."
+      },
+      {
+        "id": "preset-tw-mre",
+        "term": "minimal reproducible example",
+        "zh": "最小可复现示例",
+        "domain": "testing_perf",
+        "definition": "Strip away unrelated code until only the smallest self-contained snippet triggering the behavior remains.",
+        "prompt_effect": "Makes bug reports, docs, and API examples runnable on the first try.",
+        "usage_example": "Replace the truncated snippet with a minimal reproducible example that runs via a single `node` command."
+      }
+    ],
+    "patterns": [
+      {
+        "id": "PW1",
+        "title": "RFC / 技术方案去水改写",
+        "category": "writing_unslop",
+        "raw_prompt_example": "帮我把这篇技术方案润色得更专业、更有说服力。",
+        "pro_prompt_zh": "用倒金字塔结构与零 AI 味风格重写这篇技术方案：\n1. 首段 3 行内写清：要做什么、不做什么、核心权衡与回滚成本。\n2. 删除所有铺垫套话、排比口号、破折号串联与空泛形容词（赋能/抓手/显著提升等）。\n3. 把每条收益改成可证伪陈述（写清口径、基线、目标值和验证命令）。\n4. 单独列出「未决问题」与「备选方案为何被否决」。",
+        "pro_prompt_en": "Rewrite this technical RFC with an inverted pyramid and zero AI-slop phrasing:\n1. Open with 3 lines covering the decision, explicit non-goals, main tradeoff, and rollback cost.\n2. Delete throat-clearing intros, cheerleading, em-dash chains, and empty adjectives.\n3. Convert every benefit into a falsifiable claim with metric, baseline, target, and check command.\n4. Add short sections for Open Questions and Rejected Alternatives.",
+        "operators_applied": ["unslop-clarity", "sharpen-depth"],
+        "guardrails": ["首段 3 行内亮出结论", "每条收益必须是可证伪陈述"]
+      },
+      {
+        "id": "PW2",
+        "title": "无指责具体事故复盘",
+        "category": "writing_unslop",
+        "raw_prompt_example": "写一份这次线上故障的复盘报告，总结经验教训。",
+        "pro_prompt_zh": "编写一份简洁、无指责且可执行的事故事后复盘：\n- 影响面：准确起止时间、受影响请求比例与用户感知。\n- 精确时间线：每条标注时间戳与当时观测到的原始证据。\n- 根因与放大器：区分触发点、为何监控没提前报警、为何回滚耗时。\n- 结构化行动项：每项必须是代码/测试/护栏/告警改动（拒绝「下次更小心」这类口头要求），附负责人与验证方式。",
+        "pro_prompt_en": "Write a concise, blameless, concrete incident postmortem:\n- Impact: exact start/end timestamps, affected request share, and user symptoms.\n- Timeline: timestamped events anchored to raw evidence seen at the time.\n- Root cause and amplifiers: separate trigger, detection gap, and recovery delay.\n- Structural action items: code, test, guardrail, or alert changes only (no 'be more careful next time'), each with owner and verification criteria.",
+        "operators_applied": ["environment-hardening", "unslop-clarity"],
+        "guardrails": ["拒绝口头提醒类行动项", "每条时间线附原始观测证据"]
+      }
+    ],
+    "bannedZh": ["不言而喻", "众所周知", "毫无疑问", "值得一提的是", "让我们一起", "总而言之言而总之"],
+    "bannedEn": ["it goes without saying", "needless to say", "in today's fast-paced world", "at the end of the day", "rest assured", "without further ado"]
+  }
+}

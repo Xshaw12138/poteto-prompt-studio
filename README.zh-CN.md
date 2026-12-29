@@ -11,10 +11,13 @@
 
 [![License](https://img.shields.io/github/license/Xshaw12138/poteto-prompt-studio)](LICENSE)
 [![Release](https://img.shields.io/github/v/release/Xshaw12138/poteto-prompt-studio)](https://github.com/Xshaw12138/poteto-prompt-studio/releases/latest)
+[![Live Demo](https://img.shields.io/badge/Live%20Demo-GitHub%20Pages-c85221)](https://xshaw12138.github.io/poteto-prompt-studio/)
 [![CI](https://github.com/Xshaw12138/poteto-prompt-studio/actions/workflows/ci.yml/badge.svg)](https://github.com/Xshaw12138/poteto-prompt-studio/actions/workflows/ci.yml)
 [![Node](https://img.shields.io/badge/node-%3E%3D20-339933?logo=node.js&logoColor=white)](https://nodejs.org/)
-[![Platform](https://img.shields.io/badge/platform-Windows%20%7C%20Web-0078D6)](https://github.com/Xshaw12138/poteto-prompt-studio/releases/latest)
+[![Platform](https://img.shields.io/badge/platform-Windows%20%7C%20macOS%20%7C%20Linux%20%7C%20Web-0078D6)](https://github.com/Xshaw12138/poteto-prompt-studio/releases/latest)
 [![Stars](https://img.shields.io/github/stars/Xshaw12138/poteto-prompt-studio?style=social)](https://github.com/Xshaw12138/poteto-prompt-studio)
+
+> **[打开在线体验版（Live Demo）→](https://xshaw12138.github.io/poteto-prompt-studio/)**（纯浏览器离线运行，无需下载安装或 API Key）
 
 ## 界面预览
 
@@ -64,9 +67,11 @@ Poteto Prompt Studio 是一款本地优先的提示词工程工作台，同时�
 - **可选大模型深度改写：** 支持 OpenAI 兼容接口（DeepSeek、OpenAI、OpenRouter、本地 Ollama 及各类中转网关）、Anthropic Claude 与 Google Gemini。支持真 SSE 流式输出、推理过程展示、token 与耗时统计、多档案管理、顶栏快捷切换、结果卡一键重跑对比、上下文窗口 / 最大输出 / 推理强度配置、网关回退与模型列表拉取。
 - **可解释的输出结果：** 展示诊断症状标签、启用算子、5 维前后评分（意图、深度、验真、去 AI 味、自治平衡）、逐行 Diff 对比，以及可选的 1 个关键产品取舍反问。
 - **内置去 AI 味质检与历史记录：** 中英文 AI 味套话高亮检测与一键自动清理，本地保存转化历史便于回溯复用。
-- **自定义知识库与安全局域网共享：** 支持添加自定义术语、模板与禁词（离线自动匹配）。局域网共享默认对远程访问开启知识库只读保护，避免误改主机配置。
+- **自定义知识库、开箱扩展包与安全局域网共享：** 支持添加自定义术语、模板与禁词（离线自动匹配），并内置 3 套精选扩展包（`docs/presets/`：前端 UI、后端性能、技术写作去味），一键导入即用。局域网共享默认对远程访问开启知识库只读保护。
 - **隐私优先的快照备份：** API Key 仅保存在本机浏览器或桌面端的 `localStorage`，本地服务只负责转发以绕过跨域，不记录、不落盘密钥。导出全量 JSON 工作区快照时会自动脱敏 API Key。
-- **Windows 桌面版与丝滑交互：** 单文件绿色便携 `.exe`，配备一体化自绘标题栏、系统托盘与局域网地址一键复制、全局快捷键 `Alt+Shift+P`、剪贴板智能提示横幅、可选静默开机自启、亮/暗毛玻璃主题、滑动切换导航、WCAG AA 对比度校验及键盘快捷键（`Ctrl+Enter`、`Ctrl+1` 至 `Ctrl+4`）。
+- **中英双语界面与在线体验版：** 顶栏一键切换简体中文 / English（免刷新），也提供托管于 GitHub Pages 的纯浏览器离线 Live Demo。
+- **CLI 与零依赖 MCP Server：** 终端可直接调用 `poteto-prompt upgrade / lint / serve`，也可将 `poteto-prompt mcp` 接入 Cursor、Claude Code 或 Antigravity 作为本地 MCP 工具。
+- **桌面端、手动检查更新与丝滑交互：** 绿色便携单文件 `.exe`（打 `v*` tag 自动通过 GitHub Actions 构建 Windows / macOS / Linux 发行包），配备自绘标题栏、托盘与局域网地址复制、`Alt+Shift+P` 全局快捷键、剪贴板捕获横幅、静默开机自启、菜单内手动**检查更新**与 GitHub 入口、亮/暗毛玻璃主题、滑动导航与 WCAG AA 对比度校验。
 
 ## 真实改写示例（离线引擎实测）
 
@@ -203,14 +208,45 @@ poteto-prompt-studio/
 └── SECURITY.md
 ```
 
+## CLI 与 MCP Server 模式
+
+`app/` 内置零依赖命令行工具（`app/cli.mjs`）与 stdio JSON-RPC MCP 服务（`app/mcp-server.mjs`）。
+
+```bash
+# 从参数或管道输入直接升级提示词
+node app/cli.mjs upgrade "帮我稍微优化一下这个导出接口，有点慢。"
+echo "Fix this slow query with minimal changes" | node app/cli.mjs upgrade --lang en --json
+
+# 检测或一键清理 AI 味（CI 中可用 --fail-on-error）
+node app/cli.mjs lint --clean "好问题！今天深度剖析如何赋能研发效能——底层逻辑的范式转移！"
+node app/cli.mjs lint --fail-on-error "我们必须全面赋能抓手——太强了！"
+
+# 启动本地 Web 服务
+node app/cli.mjs serve --port 3456 --lan-readonly
+```
+
+在 Cursor、Claude Code 或 Antigravity 中接入 MCP 工具（提供 `upgrade_prompt`、`diagnose_prompt`、`lint_anti_slop`、`search_knowledge_base`）：
+
+```json
+{
+  "mcpServers": {
+    "poteto-prompt-studio": {
+      "command": "node",
+      "args": ["/path/to/poteto-prompt-studio/app/cli.mjs", "mcp"]
+    }
+  }
+}
+```
+
 ### 运行测试
 
 ```bash
 cd app
 npm test
+npm run audit:css
 ```
 
-包含 34 项自动化测试，覆盖离线规则引擎、去 AI 味检测、大模型响应与流式解析、以及 HTTP 服务接口。
+包含 40 项自动化测试，覆盖离线规则引擎、去 AI 味检测、大模型响应与流式解析、HTTP 服务接口、更新检查器、扩展包、CLI、MCP stdio 服务与 GitHub Pages 静态构建，并附带严格 CSS 令牌与行内样式审计。
 
 <a id="sponsor"></a>
 ## 赞助支持

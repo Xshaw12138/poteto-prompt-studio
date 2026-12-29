@@ -3,12 +3,40 @@
   "version": "1.0.0",
   "private": true,
   "description": "Standalone prompt upgrade studio built on Lauren Tan (@poteto) methodology and structured knowledge base.",
+  "license": "MIT",
+  "author": "X_Shaw",
+  "homepage": "https://xshaw12138.github.io/poteto-prompt-studio/",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/Xshaw12138/poteto-prompt-studio.git",
+    "directory": "app"
+  },
+  "bugs": {
+    "url": "https://github.com/Xshaw12138/poteto-prompt-studio/issues"
+  },
+  "keywords": [
+    "prompt-engineering",
+    "ai-tools",
+    "anti-slop",
+    "poteto",
+    "mcp",
+    "cli",
+    "llm"
+  ],
   "type": "module",
+  "bin": {
+    "poteto-prompt": "./cli.mjs",
+    "poteto-prompt-studio": "./cli.mjs"
+  },
   "engines": {
     "node": ">=20"
   },
   "scripts": {
     "start": "node server.mjs",
-    "test": "node --test"
+    "cli": "node cli.mjs",
+    "mcp": "node mcp-server.mjs",
+    "test": "node --test",
+    "audit:css": "node scripts/audit-css.mjs",
+    "build:pages": "node ../scripts/build-pages.mjs"
   }
 }

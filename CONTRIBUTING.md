@@ -12,8 +12,12 @@ Thanks for considering a contribution to Poteto Prompt Studio! / 欢迎参与 Po
 cd app
 npm start
 
-# Run automated tests
+# Run automated tests and CSS token audit
 npm test
+npm run audit:css
+
+# Build static GitHub Pages demo bundle into dist-pages/
+npm run build:pages
 ```
 
 Desktop app development (`desktop/`):

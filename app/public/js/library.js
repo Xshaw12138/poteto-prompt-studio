@@ -1,4 +1,4 @@
-const CAT_LABELS = {
+const CAT_LABELS_ZH = {
   all: '全部',
   intent_alignment: '意图对齐',
   vocabulary_reframe: '词汇重框',
@@ -19,7 +19,28 @@ const CAT_LABELS = {
   skill_authoring: '沉淀 Skill',
 };
 
-const DOMAIN_LABELS = {
+const CAT_LABELS_EN = {
+  all: 'All',
+  intent_alignment: 'Intent Alignment',
+  vocabulary_reframe: 'Vocabulary',
+  depth_sharpen: 'Depth Sharpen',
+  delusional_perf: '100x Perf',
+  delusional_refactor: 'Refactor',
+  delusional_testing: 'Property Test',
+  formal_verification: 'Formal Verify',
+  verification: 'Empirical Proof',
+  bug_diagnosis: 'Root Cause',
+  design_exploration: 'Exploration',
+  architecture: 'Architecture',
+  unfamiliar_code: 'Unfamiliar Code',
+  hardening: 'Hardening',
+  overnight_autonomy: 'Overnight Run',
+  general_research: 'Research',
+  writing_unslop: 'Unslop',
+  skill_authoring: 'Skill Authoring',
+};
+
+const DOMAIN_LABELS_ZH = {
   all: '全部领域',
   ux_frontend: '前端与 UX',
   game_feel_interaction: '游戏手感与交互',
@@ -27,6 +48,24 @@ const DOMAIN_LABELS = {
   testing_perf: '测试与性能',
   agent_meta: 'Agent 元术语',
 };
+
+const DOMAIN_LABELS_EN = {
+  all: 'All Domains',
+  ux_frontend: 'Frontend & UX',
+  game_feel_interaction: 'Interaction & Feel',
+  systems_formal: 'Systems & Formal',
+  testing_perf: 'Testing & Perf',
+  agent_meta: 'Agent Meta',
+};
+
+function getCatLabel(cat, ctx) {
+  const map = ctx.isEn() ? CAT_LABELS_EN : CAT_LABELS_ZH;
+  return map[cat] || cat;
+}
+
+function getDomainLabels(ctx) {
+  return ctx.isEn() ? DOMAIN_LABELS_EN : DOMAIN_LABELS_ZH;
+}
 
 export function renderPatternsView(ctx) {
   const root = document.getElementById('view-patterns');
@@ -41,11 +80,11 @@ export function renderPatternsView(ctx) {
       <div class="subtabs" id="pattern-cats">
         ${categories
           .map(
-            (c) => `<button type="button" class="chip ${c === 'all' ? 'active' : ''}" data-cat="${ctx.escapeHtml(c)}">${ctx.escapeHtml(CAT_LABELS[c] || c)}</button>`
+            (c) => `<button type="button" class="chip ${c === 'all' ? 'active' : ''}" data-cat="${ctx.escapeHtml(c)}">${ctx.escapeHtml(getCatLabel(c, ctx))}</button>`
           )
           .join('')}
       </div>
-      <input type="text" class="search-input" id="pattern-search" placeholder="搜索模式标题、示例或算子... (Ctrl+K)" />
+      <input type="text" class="search-input" id="pattern-search" placeholder="${ctx.escapeHtml(ctx.t('lib.searchPatterns'))}" />
     </div>
     <div class="cards-grid" id="patterns-grid"></div>
   `;
@@ -60,38 +99,43 @@ export function renderPatternsView(ctx) {
 
     const grid = document.getElementById('patterns-grid');
     if (list.length === 0) {
-      grid.innerHTML = `<div class="card card-body">没有匹配的模式，换个关键词试试。</div>`;
+      grid.innerHTML = `<div class="card card-body">${ctx.escapeHtml(ctx.t('lib.noPatterns'))}</div>`;
       return;
     }
 
+    const preferEn = ctx.isEn();
     grid.innerHTML = list
-      .map(
-        (p) => `
+      .map((p) => {
+        const afterText = preferEn ? (p.pro_prompt_en || p.pro_prompt_zh) : p.pro_prompt_zh;
+        return `
       <article class="card pattern-card">
         <div class="row-between-start">
           <h3>${ctx.escapeHtml(p.id)} · ${ctx.escapeHtml(p.title)}</h3>
-          <span class="badge${p.isCustom ? ' accent' : ''}">${p.isCustom ? '自定义' : ctx.escapeHtml(CAT_LABELS[p.category] || p.category)}</span>
+          <span class="badge${p.isCustom ? ' accent' : ''}">${ctx.escapeHtml(p.isCustom ? ctx.t('lib.customBadge') : getCatLabel(p.category, ctx))}</span>
         </div>
-        <div class="ba-block before"><span class="ba-label">Before 原始低效写法</span>${ctx.escapeHtml(p.raw_prompt_example)}</div>
-        <div class="ba-block after"><span class="ba-label">After 升级版（中文）</span>${ctx.escapeHtml(p.pro_prompt_zh)}</div>
+        <div class="ba-block before"><span class="ba-label">${ctx.escapeHtml(ctx.t('lib.beforeLabel'))}</span>${ctx.escapeHtml(p.raw_prompt_example)}</div>
+        <div class="ba-block after"><span class="ba-label">${ctx.escapeHtml(preferEn ? ctx.t('lib.afterLabelEn') : ctx.t('lib.afterLabelZh'))}</span>${ctx.escapeHtml(afterText)}</div>
         <div class="row-wrap-tight">
           ${(p.operators_applied || []).map((o) => `<span class="badge badge-regular">${ctx.escapeHtml(o)}</span>`).join('')}
         </div>
         <div class="card-footer-actions">
-          <span class="kbd-hint">${p.guardrails?.length ? `护栏: ${ctx.escapeHtml(p.guardrails[0])}` : ''}</span>
+          <span class="kbd-hint">${p.guardrails?.length ? ctx.escapeHtml(ctx.t('lib.guardrail', { text: p.guardrails[0] })) : ''}</span>
           <div class="row-gap-sm">
-            <button type="button" class="btn-secondary" data-copy-pat="${ctx.escapeHtml(p.id)}">复制</button>
-            <button type="button" class="btn-primary btn-compact" data-load-pat="${ctx.escapeHtml(p.id)}">载入工作台</button>
+            <button type="button" class="btn-secondary" data-copy-pat="${ctx.escapeHtml(p.id)}">${ctx.escapeHtml(ctx.t('lib.copy'))}</button>
+            <button type="button" class="btn-primary btn-compact" data-load-pat="${ctx.escapeHtml(p.id)}">${ctx.escapeHtml(ctx.t('lib.loadWb'))}</button>
           </div>
         </div>
-      </article>`
-      )
+      </article>`;
+      })
       .join('');
 
     for (const b of grid.querySelectorAll('[data-copy-pat]')) {
       b.addEventListener('click', () => {
         const pat = patterns.find((x) => x.id === b.dataset.copyPat);
-        if (pat) ctx.copyText(pat.pro_prompt_zh, `已复制 ${pat.id} 升级版`, b);
+        if (pat) {
+          const text = preferEn ? (pat.pro_prompt_en || pat.pro_prompt_zh) : pat.pro_prompt_zh;
+          ctx.copyText(text, `${pat.id}`, b);
+        }
       });
     }
     for (const b of grid.querySelectorAll('[data-load-pat]')) {
@@ -126,20 +170,21 @@ export function renderLexiconView(ctx) {
   let domainFilter = 'all';
   let query = '';
   const customCount = (kb.stats?.customTerms || 0) + (kb.stats?.customPatterns || 0) + (kb.stats?.customBanned || 0);
+  const domainLabels = getDomainLabels(ctx);
 
   root.innerHTML = `
     <div class="toolbar-row">
       <div class="subtabs" id="lex-subtabs">
-        <button type="button" class="chip ${subtab === 'vocab' ? 'active' : ''}" data-sub="vocab">高杠杆词库 (${kb.vocabulary.length})</button>
-        <button type="button" class="chip ${subtab === 'principles' ? 'active' : ''}" data-sub="principles">工程原则 (${kb.principles.pstack_principles.length}+${kb.principles.lauren_poteto_rules.length})</button>
-        <button type="button" class="chip ${subtab === 'operators' ? 'active' : ''}" data-sub="operators">转化算子 (${kb.operators.length})</button>
-        <button type="button" class="chip ${subtab === 'custom' ? 'active' : ''}" data-sub="custom">我的定制库 (${customCount})</button>
+        <button type="button" class="chip ${subtab === 'vocab' ? 'active' : ''}" data-sub="vocab">${ctx.escapeHtml(ctx.t('lib.sub.vocab', { n: kb.vocabulary.length }))}</button>
+        <button type="button" class="chip ${subtab === 'principles' ? 'active' : ''}" data-sub="principles">${ctx.escapeHtml(ctx.t('lib.sub.principles', { p: kb.principles.pstack_principles.length, r: kb.principles.lauren_poteto_rules.length }))}</button>
+        <button type="button" class="chip ${subtab === 'operators' ? 'active' : ''}" data-sub="operators">${ctx.escapeHtml(ctx.t('lib.sub.operators', { n: kb.operators.length }))}</button>
+        <button type="button" class="chip ${subtab === 'custom' ? 'active' : ''}" data-sub="custom">${ctx.escapeHtml(ctx.t('lib.sub.custom', { n: customCount }))}</button>
       </div>
-      <input type="text" class="search-input" id="lex-search" placeholder="搜索术语、释义、原则或算子... (Ctrl+K)" />
+      <input type="text" class="search-input" id="lex-search" placeholder="${ctx.escapeHtml(ctx.t('lib.searchLex'))}" />
     </div>
     <div class="preset-bar" id="vocab-domain-bar">
-      ${Object.entries(DOMAIN_LABELS)
-        .map(([k, lbl]) => `<button type="button" class="chip ${k === 'all' ? 'active' : ''}" data-dom="${k}">${lbl}</button>`)
+      ${Object.entries(domainLabels)
+        .map(([k, lbl]) => `<button type="button" class="chip ${k === 'all' ? 'active' : ''}" data-dom="${k}">${ctx.escapeHtml(lbl)}</button>`)
         .join('')}
     </div>
     <div class="cards-grid" id="lex-grid"></div>
@@ -154,13 +199,15 @@ export function renderLexiconView(ctx) {
       });
       const data = await res.json();
       if (!res.ok || !data.ok) {
-        ctx.showToast(data.error || '操作失败');
-        return;
+        ctx.showToast(data.error || 'Error');
+        return null;
       }
-      ctx.showToast(okMsg);
+      if (okMsg) ctx.showToast(okMsg);
       await ctx.reloadKnowledge();
+      return data;
     } catch (err) {
-      ctx.showToast(`网络错误: ${err.message}`);
+      ctx.showToast(ctx.t('settings.netErr', { err: err.message }));
+      return null;
     }
   }
 
@@ -175,29 +222,64 @@ export function renderLexiconView(ctx) {
       const u = kb.userKb || { terms: [], patterns: [], bannedZh: [], bannedEn: [] };
       const canEdit = kb.clientAccess?.canEditCustomKb !== false;
       const disAttr = canEdit ? '' : ' disabled';
+      const presets = Array.isArray(ctx.state.presets) ? ctx.state.presets : [];
+
       grid.innerHTML = `
-        ${
-          canEdit
-            ? ''
-            : `<div class="readonly-notice" role="status">当前处于局域网来宾只读保护模式：可浏览和注入词条，如需增删定制库请在本机操作。</div>`
-        }
+        ${canEdit ? '' : `<div class="readonly-notice" role="status">${ctx.escapeHtml(ctx.t('lib.readonlyNotice'))}</div>`}
+        <article class="card pattern-card preset-packs-card">
+          <div class="row-between-center">
+            <div>
+              <h3>${ctx.escapeHtml(ctx.t('lib.presets.title'))}</h3>
+              <div class="custom-item-sub">${ctx.escapeHtml(ctx.t('lib.presets.sub'))}</div>
+            </div>
+            <span class="badge accent">${presets.length}</span>
+          </div>
+          <div class="preset-packs-list">
+            ${
+              presets.length === 0
+                ? `<div class="kbd-hint">${ctx.escapeHtml(ctx.t('lib.presets.empty'))}</div>`
+                : presets
+                    .map((pack) => {
+                      const pName = ctx.isEn() ? (pack.name_en || pack.name_zh || pack.id) : (pack.name_zh || pack.name_en || pack.id);
+                      const pDesc = ctx.isEn() ? (pack.description_en || pack.description_zh || '') : (pack.description_zh || pack.description_en || '');
+                      const c = pack.customKb || {};
+                      const statsStr = ctx.t('lib.presets.stats', {
+                        t: (c.terms || []).length,
+                        p: (c.patterns || []).length,
+                        b: (c.bannedZh || []).length + (c.bannedEn || []).length,
+                      });
+                      return `
+                        <div class="preset-pack-row">
+                          <div class="preset-pack-main">
+                            <span class="preset-pack-title">${ctx.escapeHtml(pName)}</span>
+                            <span class="preset-pack-desc">${ctx.escapeHtml(pDesc)}</span>
+                            <span class="preset-pack-stats">${ctx.escapeHtml(statsStr)}</span>
+                          </div>
+                          <button type="button" class="btn-secondary btn-compact-xs" data-import-preset="${ctx.escapeHtml(pack.id)}"${disAttr}>${ctx.escapeHtml(ctx.t('lib.presets.import'))}</button>
+                        </div>`;
+                    })
+                    .join('')
+            }
+          </div>
+        </article>
+
         <article class="card pattern-card">
           <div class="row-between-center">
-            <h3>自定义业务术语</h3>
-            <span class="badge accent">${u.terms.length} 条</span>
+            <h3>${ctx.escapeHtml(ctx.t('lib.customTerms'))}</h3>
+            <span class="badge accent">${ctx.escapeHtml(ctx.t('lib.countItems', { n: u.terms.length }))}</span>
           </div>
           <form class="custom-form" id="form-custom-term">
             <div class="form-grid-2">
-              <input type="text" id="ct-term" placeholder="英文/专业词，如 zero-copy" required${disAttr} />
-              <input type="text" id="ct-zh" placeholder="中文译名，如 零拷贝"${disAttr} />
+              <input type="text" id="ct-term" placeholder="${ctx.escapeHtml(ctx.t('lib.ct.termPh'))}" required${disAttr} />
+              <input type="text" id="ct-zh" placeholder="${ctx.escapeHtml(ctx.t('lib.ct.zhPh'))}"${disAttr} />
             </div>
-            <input type="text" id="ct-def" placeholder="一句话释义（用于重框与提示词注入）" required${disAttr} />
-            <button type="submit" class="btn-primary btn-compact-md"${disAttr}>添加术语</button>
+            <input type="text" id="ct-def" placeholder="${ctx.escapeHtml(ctx.t('lib.ct.defPh'))}" required${disAttr} />
+            <button type="submit" class="btn-primary btn-compact-md"${disAttr}>${ctx.escapeHtml(ctx.t('lib.ct.add'))}</button>
           </form>
           <div class="custom-item-list">
             ${
               u.terms.length === 0
-                ? '<div class="kbd-hint">还没有自定义术语。添加后会立刻并入词库并支持离线自动匹配与一键注入。</div>'
+                ? `<div class="kbd-hint">${ctx.escapeHtml(ctx.t('lib.ct.empty'))}</div>`
                 : u.terms
                     .map(
                       (t) => `
@@ -206,7 +288,7 @@ export function renderLexiconView(ctx) {
                       <strong>${ctx.escapeHtml(t.term)}</strong>${t.zh ? ` · ${ctx.escapeHtml(t.zh)}` : ''}
                       <div class="custom-item-sub">${ctx.escapeHtml(t.definition)}</div>
                     </div>
-                    <button type="button" class="btn-ghost-sm text-danger" data-del-term="${ctx.escapeHtml(t.id)}"${disAttr}>删除</button>
+                    <button type="button" class="btn-ghost-sm text-danger" data-del-term="${ctx.escapeHtml(t.id)}"${disAttr}>${ctx.escapeHtml(ctx.t('lib.delete'))}</button>
                   </div>`
                     )
                     .join('')
@@ -216,28 +298,28 @@ export function renderLexiconView(ctx) {
 
         <article class="card pattern-card">
           <div class="row-between-center">
-            <h3>自定义提示词模板</h3>
-            <span class="badge accent">${u.patterns.length} 条</span>
+            <h3>${ctx.escapeHtml(ctx.t('lib.customPatterns'))}</h3>
+            <span class="badge accent">${ctx.escapeHtml(ctx.t('lib.countItems', { n: u.patterns.length }))}</span>
           </div>
           <form class="custom-form" id="form-custom-pat">
-            <input type="text" id="cp-title" placeholder="模板标题，如 发版前回滚核对" required${disAttr} />
-            <input type="text" id="cp-raw" placeholder="常见原始低效问法（可选）"${disAttr} />
-            <textarea class="custom-textarea" id="cp-pro" placeholder="标准升级版提示词正文..." required${disAttr}></textarea>
-            <button type="submit" class="btn-primary btn-compact-md"${disAttr}>添加模板</button>
+            <input type="text" id="cp-title" placeholder="${ctx.escapeHtml(ctx.t('lib.cp.titlePh'))}" required${disAttr} />
+            <input type="text" id="cp-raw" placeholder="${ctx.escapeHtml(ctx.t('lib.cp.rawPh'))}"${disAttr} />
+            <textarea class="custom-textarea" id="cp-pro" placeholder="${ctx.escapeHtml(ctx.t('lib.cp.proPh'))}" required${disAttr}></textarea>
+            <button type="submit" class="btn-primary btn-compact-md"${disAttr}>${ctx.escapeHtml(ctx.t('lib.cp.add'))}</button>
           </form>
           <div class="custom-item-list">
             ${
               u.patterns.length === 0
-                ? '<div class="kbd-hint">还没有自定义模板。添加后会置顶出现在「模式库」。</div>'
+                ? `<div class="kbd-hint">${ctx.escapeHtml(ctx.t('lib.cp.empty'))}</div>`
                 : u.patterns
                     .map(
                       (p) => `
                   <div class="custom-item-row">
                     <div class="custom-item-main">
                       <strong>${ctx.escapeHtml(p.id)} · ${ctx.escapeHtml(p.title)}</strong>
-                      <div class="custom-item-sub">${ctx.escapeHtml(p.pro_prompt_zh.slice(0, 90))}</div>
+                      <div class="custom-item-sub">${ctx.escapeHtml((p.pro_prompt_zh || p.pro_prompt_en || '').slice(0, 90))}</div>
                     </div>
-                    <button type="button" class="btn-ghost-sm text-danger" data-del-pat="${ctx.escapeHtml(p.id)}"${disAttr}>删除</button>
+                    <button type="button" class="btn-ghost-sm text-danger" data-del-pat="${ctx.escapeHtml(p.id)}"${disAttr}>${ctx.escapeHtml(ctx.t('lib.delete'))}</button>
                   </div>`
                     )
                     .join('')
@@ -247,34 +329,34 @@ export function renderLexiconView(ctx) {
 
         <article class="card pattern-card">
           <div class="row-between-center">
-            <h3>团队禁词（Anti-Slop）</h3>
-            <span class="badge accent">${u.bannedZh.length + u.bannedEn.length} 条</span>
+            <h3>${ctx.escapeHtml(ctx.t('lib.customBanned'))}</h3>
+            <span class="badge accent">${ctx.escapeHtml(ctx.t('lib.countItems', { n: u.bannedZh.length + u.bannedEn.length }))}</span>
           </div>
           <form class="custom-form" id="form-custom-banned">
             <div class="form-grid-2">
-              <input type="text" id="cb-word" placeholder="禁词，如 全面拉齐颗粒度" required${disAttr} />
-              <select id="cb-lang" aria-label="禁词语言"${disAttr}>
-                <option value="zh">中文禁词</option>
-                <option value="en">英文禁词</option>
+              <input type="text" id="cb-word" placeholder="${ctx.escapeHtml(ctx.t('lib.cb.wordPh'))}" required${disAttr} />
+              <select id="cb-lang" aria-label="${ctx.escapeHtml(ctx.t('lib.cb.langAria'))}"${disAttr}>
+                <option value="zh">${ctx.escapeHtml(ctx.t('lib.cb.zh'))}</option>
+                <option value="en">${ctx.escapeHtml(ctx.t('lib.cb.en'))}</option>
               </select>
             </div>
-            <button type="submit" class="btn-primary btn-compact-md"${disAttr}>加入质检禁词表</button>
+            <button type="submit" class="btn-primary btn-compact-md"${disAttr}>${ctx.escapeHtml(ctx.t('lib.cb.add'))}</button>
           </form>
           <div class="custom-item-list">
             ${
               u.bannedZh.length + u.bannedEn.length === 0
-                ? '<div class="kbd-hint">还没有自定义禁词。加入后「去 AI 味质检仪」会立刻扫描拦截。</div>'
+                ? `<div class="kbd-hint">${ctx.escapeHtml(ctx.t('lib.cb.empty'))}</div>`
                 : [
-                    ...u.bannedZh.map((w) => ({ w, lang: 'zh', lbl: '中文' })),
-                    ...u.bannedEn.map((w) => ({ w, lang: 'en', lbl: '英文' })),
+                    ...u.bannedZh.map((w) => ({ w, lang: 'zh', lbl: ctx.t('lib.cb.zhShort') })),
+                    ...u.bannedEn.map((w) => ({ w, lang: 'en', lbl: ctx.t('lib.cb.enShort') })),
                   ]
                     .map(
                       (x) => `
                   <div class="custom-item-row">
                     <div class="custom-item-main">
-                      <strong>${ctx.escapeHtml(x.w)}</strong> <span class="badge">${x.lbl}</span>
+                      <strong>${ctx.escapeHtml(x.w)}</strong> <span class="badge">${ctx.escapeHtml(x.lbl)}</span>
                     </div>
-                    <button type="button" class="btn-ghost-sm text-danger" data-del-banned="${ctx.escapeHtml(x.w)}" data-banned-lang="${x.lang}"${disAttr}>删除</button>
+                    <button type="button" class="btn-ghost-sm text-danger" data-del-banned="${ctx.escapeHtml(x.w)}" data-banned-lang="${x.lang}"${disAttr}>${ctx.escapeHtml(ctx.t('lib.delete'))}</button>
                   </div>`
                     )
                     .join('')
@@ -282,6 +364,25 @@ export function renderLexiconView(ctx) {
           </div>
         </article>
       `;
+
+      for (const b of grid.querySelectorAll('[data-import-preset]')) {
+        b.addEventListener('click', async () => {
+          const pack = presets.find((p) => p.id === b.dataset.importPreset);
+          if (!pack) return;
+          b.disabled = true;
+          b.textContent = ctx.t('lib.presets.importing');
+          const res = await mutateCustom('import_bulk', { mode: 'merge', customKb: pack.customKb }, '');
+          if (res) {
+            const c = res.importedCounts || {};
+            const added = (c.terms || 0) + (c.patterns || 0) + (c.banned || 0);
+            const pName = ctx.isEn() ? (pack.name_en || pack.name_zh || pack.id) : (pack.name_zh || pack.name_en || pack.id);
+            ctx.showToast(added > 0 ? ctx.t('lib.presets.imported', { name: pName, added }) : ctx.t('lib.presets.allDup', { name: pName }));
+          } else {
+            b.disabled = false;
+            b.textContent = ctx.t('lib.presets.import');
+          }
+        });
+      }
 
       document.getElementById('form-custom-term').addEventListener('submit', (e) => {
         e.preventDefault();
@@ -292,7 +393,7 @@ export function renderLexiconView(ctx) {
             zh: document.getElementById('ct-zh').value,
             definition: document.getElementById('ct-def').value,
           },
-          '已添加自定义术语'
+          ctx.t('lib.ct.added')
         );
       });
       document.getElementById('form-custom-pat').addEventListener('submit', (e) => {
@@ -304,7 +405,7 @@ export function renderLexiconView(ctx) {
             raw_prompt_example: document.getElementById('cp-raw').value,
             pro_prompt_zh: document.getElementById('cp-pro').value,
           },
-          '已添加自定义模板'
+          ctx.t('lib.cp.added')
         );
       });
       document.getElementById('form-custom-banned').addEventListener('submit', (e) => {
@@ -315,19 +416,19 @@ export function renderLexiconView(ctx) {
             word: document.getElementById('cb-word').value,
             lang: document.getElementById('cb-lang').value,
           },
-          '已加入质检禁词表'
+          ctx.t('lib.cb.added')
         );
       });
 
       for (const b of grid.querySelectorAll('[data-del-term]')) {
-        b.addEventListener('click', () => mutateCustom('delete_term', { id: b.dataset.delTerm }, '已删除自定义术语'));
+        b.addEventListener('click', () => mutateCustom('delete_term', { id: b.dataset.delTerm }, ctx.t('lib.ct.deleted')));
       }
       for (const b of grid.querySelectorAll('[data-del-pat]')) {
-        b.addEventListener('click', () => mutateCustom('delete_pattern', { id: b.dataset.delPat }, '已删除自定义模板'));
+        b.addEventListener('click', () => mutateCustom('delete_pattern', { id: b.dataset.delPat }, ctx.t('lib.cp.deleted')));
       }
       for (const b of grid.querySelectorAll('[data-del-banned]')) {
         b.addEventListener('click', () =>
-          mutateCustom('delete_banned', { word: b.dataset.delBanned, lang: b.dataset.bannedLang }, '已移除禁词')
+          mutateCustom('delete_banned', { word: b.dataset.delBanned, lang: b.dataset.bannedLang }, ctx.t('lib.cb.deleted'))
         );
       }
       return;
@@ -341,20 +442,20 @@ export function renderLexiconView(ctx) {
       });
       grid.innerHTML = list
         .map(
-          (v, idx) => `
+          (v) => `
         <article class="card pattern-card">
           <div class="row-between-start">
-            <h3>${ctx.escapeHtml(v.term)} <span class="text-muted-inline">· ${ctx.escapeHtml(v.zh)}</span></h3>
-            <span class="badge${v.isCustom ? ' accent' : ''}">${v.isCustom ? '自定义' : ctx.escapeHtml(DOMAIN_LABELS[v.domain] || v.domain)}</span>
+            <h3>${ctx.escapeHtml(v.term)}${!ctx.isEn() && v.zh ? ` <span class="text-muted-inline">· ${ctx.escapeHtml(v.zh)}</span>` : ''}</h3>
+            <span class="badge${v.isCustom ? ' accent' : ''}">${ctx.escapeHtml(v.isCustom ? ctx.t('lib.customBadge') : (domainLabels[v.domain] || v.domain))}</span>
           </div>
           <div class="text-card-def">${ctx.escapeHtml(v.definition)}</div>
-          <div class="ba-block"><span class="ba-label">对提示词的效果</span>${ctx.escapeHtml(v.prompt_effect)}</div>
-          <div class="ba-block after ba-expanded"><span class="ba-label">英文用法示例</span>${ctx.escapeHtml(v.usage_example)}</div>
+          <div class="ba-block"><span class="ba-label">${ctx.escapeHtml(ctx.t('lib.termEffect'))}</span>${ctx.escapeHtml(v.prompt_effect)}</div>
+          <div class="ba-block after ba-expanded"><span class="ba-label">${ctx.escapeHtml(ctx.t('lib.termExample'))}</span>${ctx.escapeHtml(v.usage_example)}</div>
           <div class="card-footer-actions">
             <span class="kbd-hint">${ctx.escapeHtml(v.source)}</span>
             <div class="row-gap-sm">
-              <button type="button" class="btn-secondary" data-copy-term="${ctx.escapeHtml(v.term)}">复制</button>
-              <button type="button" class="btn-primary btn-compact" data-inject-term="${ctx.escapeHtml(v.term)}">+ 注入工作台</button>
+              <button type="button" class="btn-secondary" data-copy-term="${ctx.escapeHtml(v.term)}">${ctx.escapeHtml(ctx.t('lib.copy'))}</button>
+              <button type="button" class="btn-primary btn-compact" data-inject-term="${ctx.escapeHtml(v.term)}">${ctx.escapeHtml(ctx.t('lib.injectWb'))}</button>
             </div>
           </div>
         </article>`
@@ -364,7 +465,7 @@ export function renderLexiconView(ctx) {
       for (const b of grid.querySelectorAll('[data-copy-term]')) {
         b.addEventListener('click', () => {
           const t = kb.vocabulary.find((x) => x.term === b.dataset.copyTerm);
-          if (t) ctx.copyText(`${t.term} (${t.zh})`, `已复制术语 ${t.term}`, b);
+          if (t) ctx.copyText(ctx.isEn() ? t.term : `${t.term} (${t.zh})`, t.term, b);
         });
       }
       for (const b of grid.querySelectorAll('[data-inject-term]')) {
@@ -388,13 +489,13 @@ export function renderLexiconView(ctx) {
           (p) => `
           <article class="card pattern-card">
             <div class="row-between-center">
-              <h3>${ctx.escapeHtml(p.title)} · ${ctx.escapeHtml(p.zh)}</h3>
+              <h3>${ctx.escapeHtml(p.title)}${!ctx.isEn() && p.zh ? ` · ${ctx.escapeHtml(p.zh)}` : ''}</h3>
               <span class="badge accent">${ctx.escapeHtml(p.group)}</span>
             </div>
             <div class="text-rule">${ctx.escapeHtml(p.rule)}</div>
             <div class="card-footer-actions">
               <span class="kbd-hint">pstack v${ctx.escapeHtml(kb.principles.pstack_version || '0.15.51')}</span>
-              <button type="button" class="btn-secondary" data-copy-prin="${ctx.escapeHtml(p.title)}: ${ctx.escapeHtml(p.rule)}">复制点名句</button>
+              <button type="button" class="btn-secondary" data-copy-prin="${ctx.escapeHtml(p.title)}: ${ctx.escapeHtml(p.rule)}">${ctx.escapeHtml(ctx.t('lib.copyPrinciple'))}</button>
             </div>
           </article>`
         ),
@@ -411,12 +512,12 @@ export function renderLexiconView(ctx) {
       ].join('');
 
       for (const b of grid.querySelectorAll('[data-copy-prin]')) {
-        b.addEventListener('click', () => ctx.copyText(b.dataset.copyPrin, '已复制原则纠偏句', b));
+        b.addEventListener('click', () => ctx.copyText(b.dataset.copyPrin, null, b));
       }
       return;
     }
 
-    // operators
+    const preferEn = ctx.isEn();
     const ops = kb.operators.filter((o) =>
       !q || `${o.id} ${o.name_zh} ${o.name_en} ${o.add.join(' ')} ${o.remove.join(' ')}`.toLowerCase().includes(q)
     );
@@ -425,15 +526,15 @@ export function renderLexiconView(ctx) {
         (o) => `
       <article class="card pattern-card">
         <div class="row-between-center">
-          <h3>${ctx.escapeHtml(o.name_zh)} <span class="text-muted-inline">· ${ctx.escapeHtml(o.id)}</span></h3>
+          <h3>${ctx.escapeHtml(preferEn ? (o.name_en || o.name_zh) : o.name_zh)} <span class="text-muted-inline">· ${ctx.escapeHtml(o.id)}</span></h3>
           <span class="badge">${ctx.escapeHtml(o.phase)}</span>
         </div>
-        <div class="ba-block"><span class="ba-label">ADD 补入</span>${ctx.escapeHtml(o.add.join('；'))}</div>
-        <div class="ba-block before"><span class="ba-label">REMOVE 剔除</span>${ctx.escapeHtml(o.remove.join('；'))}</div>
-        <div class="ba-block after"><span class="ba-label">模板示例（中文）</span>${ctx.escapeHtml(o.template_zh)}</div>
+        <div class="ba-block"><span class="ba-label">${ctx.escapeHtml(ctx.t('lib.opAdd'))}</span>${ctx.escapeHtml(o.add.join('; '))}</div>
+        <div class="ba-block before"><span class="ba-label">${ctx.escapeHtml(ctx.t('lib.opRemove'))}</span>${ctx.escapeHtml(o.remove.join('; '))}</div>
+        <div class="ba-block after"><span class="ba-label">${ctx.escapeHtml(ctx.t('lib.opTpl'))}</span>${ctx.escapeHtml(preferEn ? (o.template_en || o.template_zh) : o.template_zh)}</div>
         <div class="card-footer-actions">
           <span class="kbd-hint">${ctx.escapeHtml(o.skill_ref)}</span>
-          <button type="button" class="btn-secondary" data-copy-op="${ctx.escapeHtml(o.id)}">复制模板</button>
+          <button type="button" class="btn-secondary" data-copy-op="${ctx.escapeHtml(o.id)}">${ctx.escapeHtml(ctx.t('lib.copyOp'))}</button>
         </div>
       </article>`
       )
@@ -442,7 +543,7 @@ export function renderLexiconView(ctx) {
     for (const b of grid.querySelectorAll('[data-copy-op]')) {
       b.addEventListener('click', () => {
         const op = kb.operators.find((x) => x.id === b.dataset.copyOp);
-        if (op) ctx.copyText(op.template_zh, `已复制算子模板 ${op.id}`, b);
+        if (op) ctx.copyText(preferEn ? (op.template_en || op.template_zh) : op.template_zh, op.id, b);
       });
     }
   }

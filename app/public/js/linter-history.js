@@ -2,6 +2,9 @@ let pendingLintText = '';
 let historyQuery = '';
 let lintDebounce = null;
 
+const SLOP_DEMO_ZH = '好问题！🚀 今天深度剖析如何赋能研发效能——写提示词不仅是发号施令，而且是底层逻辑的范式转移！！！为了能够 leverage crucial AI 能力，你必须 delve 进去。你怎么看？欢迎评论区留言';
+const SLOP_DEMO_EN = "Great question! 🚀 Today let's delve into how to leverage crucial AI capabilities — it's not just about prompting, it's a pivotal paradigm shift!!! Additionally, we should utilize this synergy to enhance outcomes. Let me know what you think!";
+
 export function sendToLinter(text, ctx) {
   pendingLintText = String(text || '');
   const ta = document.getElementById('linter-input');
@@ -40,7 +43,7 @@ async function runLint(ctx, doClean = false) {
 
   const text = ta.value;
   if (!text.trim()) {
-    outEl.innerHTML = `<div class="kbd-hint">贴入任意提示词、推文、PR 描述或技术文档，实时扫描 AI 腔、破折号、不仅...而且... 和装腔词。</div>`;
+    outEl.innerHTML = `<div class="kbd-hint">${ctx.escapeHtml(ctx.t('lint.emptyHint'))}</div>`;
     return;
   }
 
@@ -60,20 +63,20 @@ async function runLint(ctx, doClean = false) {
 
     outEl.innerHTML = `
       <div class="diag-strip">
-        <span class="badge ${scoreBadge}">洁净度 ${report.score}/100</span>
-        <span class="badge">${report.errorCount} 错误</span>
-        <span class="badge">${report.warnCount} 提示</span>
-        <span class="badge">${report.stats.chars} 字符 / ${report.stats.sentences} 句</span>
+        <span class="badge ${scoreBadge}">${ctx.escapeHtml(ctx.t('lint.score', { score: report.score }))}</span>
+        <span class="badge">${ctx.escapeHtml(ctx.t('lint.errors', { n: report.errorCount }))}</span>
+        <span class="badge">${ctx.escapeHtml(ctx.t('lint.warns', { n: report.warnCount }))}</span>
+        <span class="badge">${ctx.escapeHtml(ctx.t('lint.stats', { chars: report.stats.chars, sentences: report.stats.sentences }))}</span>
       </div>
       ${
         doClean
           ? `<div class="output-card mb-md">
               <div class="output-toolbar">
-                <span class="text-toolbar-note">已自动清理 ${data.appliedFixes.length} 项机械问题</span>
+                <span class="text-toolbar-note">${ctx.escapeHtml(ctx.t('lint.cleanedNote', { n: data.appliedFixes.length }))}</span>
                 <div class="toolbar-group">
-                  <button type="button" class="btn-secondary btn-compact-xs" id="btn-apply-cleaned">替换到输入框</button>
-                  <button type="button" class="btn-secondary btn-compact-xs" id="btn-send-cleaned-wb">送回工作台</button>
-                  <button type="button" class="btn-primary btn-compact-xs" id="btn-copy-cleaned">复制清理后文本</button>
+                  <button type="button" class="btn-secondary btn-compact-xs" id="btn-apply-cleaned">${ctx.escapeHtml(ctx.t('lint.applyCleaned'))}</button>
+                  <button type="button" class="btn-secondary btn-compact-xs" id="btn-send-cleaned-wb">${ctx.escapeHtml(ctx.t('lint.sendWb'))}</button>
+                  <button type="button" class="btn-primary btn-compact-xs" id="btn-copy-cleaned">${ctx.escapeHtml(ctx.t('lint.copyCleaned'))}</button>
                 </div>
               </div>
               <pre class="output-pre">${ctx.escapeHtml(data.cleanedText)}</pre>
@@ -83,14 +86,14 @@ async function runLint(ctx, doClean = false) {
       ${
         previewHtml
           ? `<div class="lint-preview-box">
-              <div class="lint-preview-head">命中位置预览（红=必改 / 黄=建议，悬停看原因）</div>
+              <div class="lint-preview-head">${ctx.escapeHtml(ctx.t('lint.previewHead'))}</div>
               <div class="lint-preview-body">${previewHtml}</div>
             </div>`
           : ''
       }
       ${
         report.issues.length === 0
-          ? `<div class="badge ok badge-padded">未命中已知 AI 腔规则。读起来干净直接。</div>`
+          ? `<div class="badge ok badge-padded">${ctx.escapeHtml(ctx.t('lint.allClean'))}</div>`
           : report.issues
               .slice(0, 30)
               .map(
@@ -98,10 +101,10 @@ async function runLint(ctx, doClean = false) {
               <div class="issue-item ${i.severity === 'error' ? 'error' : ''}">
                 <div class="row-between-gap">
                   <span><code>${ctx.escapeHtml(i.match)}</code></span>
-                  <span class="kbd-hint">${i.severity === 'error' ? '必改' : '建议'}</span>
+                  <span class="kbd-hint">${ctx.escapeHtml(i.severity === 'error' ? ctx.t('lint.sevErr') : ctx.t('lint.sevWarn'))}</span>
                 </div>
                 <div class="mt-xs">${ctx.escapeHtml(i.message)}</div>
-                <div class="kbd-hint mt-2xs">建议：${ctx.escapeHtml(i.suggestion)}</div>
+                <div class="kbd-hint mt-2xs">${ctx.escapeHtml(ctx.t('lint.suggestion', { text: i.suggestion }))}</div>
               </div>`
               )
               .join('')
@@ -113,22 +116,22 @@ async function runLint(ctx, doClean = false) {
       applyBtn.addEventListener('click', () => {
         ta.value = data.cleanedText;
         runLint(ctx, false);
-        ctx.showToast('已替换到输入框');
+        ctx.showToast(ctx.t('lint.replaced'));
       });
     }
     const sendWbBtn = document.getElementById('btn-send-cleaned-wb');
     if (sendWbBtn) {
       sendWbBtn.addEventListener('click', () => {
         ctx.loadIntoWorkbench(data.cleanedText, null);
-        ctx.showToast('已送回工作台');
+        ctx.showToast(ctx.t('lint.sentWb'));
       });
     }
     const copyBtn = document.getElementById('btn-copy-cleaned');
     if (copyBtn) {
-      copyBtn.addEventListener('click', () => ctx.copyText(data.cleanedText, '已复制去味文本', copyBtn));
+      copyBtn.addEventListener('click', () => ctx.copyText(data.cleanedText, ctx.t('lint.copiedCleaned'), copyBtn));
     }
   } catch (err) {
-    outEl.innerHTML = `<div class="error-box">质检请求失败: ${ctx.escapeHtml(err.message)}</div>`;
+    outEl.innerHTML = `<div class="error-box">${ctx.escapeHtml(ctx.t('lint.reqFail', { err: err.message }))}</div>`;
   }
 }
 
@@ -142,35 +145,44 @@ function downloadFile(filename, content, mime) {
   URL.revokeObjectURL(url);
 }
 
+function formatSymptomChip(s, ctx) {
+  if (s && typeof s === 'object') {
+    return ctx.isEn() ? (s.en || s.label || '') : (s.label || s.en || '');
+  }
+  return String(s || '');
+}
+
 function drawHistoryList(ctx) {
   const listEl = document.getElementById('history-list');
   const countEl = document.getElementById('history-count');
   if (!listEl) return;
   if (countEl) countEl.textContent = String(ctx.state.history.length);
 
+  const locale = ctx.isEn() ? 'en-US' : 'zh-CN';
   const q = historyQuery.trim().toLowerCase();
   const filteredHistory = ctx.state.history.filter((h) => {
     if (!q) return true;
-    return `${h.rawPrompt} ${h.upgradedPrompt} ${(h.symptoms || []).join(' ')}`.toLowerCase().includes(q);
+    const symStr = (h.symptoms || []).map((s) => formatSymptomChip(s, ctx)).join(' ');
+    return `${h.rawPrompt} ${h.upgradedPrompt} ${symStr}`.toLowerCase().includes(q);
   });
 
   listEl.innerHTML =
     filteredHistory.length === 0
-      ? `<div class="kbd-hint">暂无匹配记录。在工作台升级提示词后会自动保存在本机浏览器。</div>`
+      ? `<div class="kbd-hint">${ctx.escapeHtml(ctx.t('hist.empty'))}</div>`
       : filteredHistory
           .map(
             (h) => `
           <div class="history-item">
             <div class="history-head">
-              <span>${new Date(h.ts).toLocaleString('zh-CN')} · ${h.mode === 'llm' ? 'LLM' : '离线'} · ${h.scoreBefore}→${h.scoreAfter}</span>
-              <span>${(h.symptoms || []).slice(0, 2).map((s) => `<span class="badge">${ctx.escapeHtml(s)}</span>`).join(' ')}</span>
+              <span>${new Date(h.ts).toLocaleString(locale)} · ${h.mode === 'llm' ? 'LLM' : ctx.escapeHtml(ctx.t('hist.offline'))} · ${h.scoreBefore}→${h.scoreAfter}</span>
+              <span>${(h.symptoms || []).slice(0, 2).map((s) => `<span class="badge">${ctx.escapeHtml(formatSymptomChip(s, ctx))}</span>`).join(' ')}</span>
             </div>
             <div class="history-preview">${ctx.escapeHtml(h.rawPrompt)}</div>
             <div class="history-actions">
-              <button type="button" class="btn-ghost-sm" data-restore-h="${ctx.escapeHtml(h.id)}">恢复到工作台</button>
-              <button type="button" class="btn-ghost-sm" data-copy-h="${ctx.escapeHtml(h.id)}">复制结果</button>
-              <button type="button" class="btn-ghost-sm" data-star-h="${ctx.escapeHtml(h.id)}">${h.starred ? '取消收藏' : '收藏'}</button>
-              <button type="button" class="btn-ghost-sm text-danger" data-del-h="${ctx.escapeHtml(h.id)}">删除</button>
+              <button type="button" class="btn-ghost-sm" data-restore-h="${ctx.escapeHtml(h.id)}">${ctx.escapeHtml(ctx.t('hist.restore'))}</button>
+              <button type="button" class="btn-ghost-sm" data-copy-h="${ctx.escapeHtml(h.id)}">${ctx.escapeHtml(ctx.t('hist.copy'))}</button>
+              <button type="button" class="btn-ghost-sm" data-star-h="${ctx.escapeHtml(h.id)}">${ctx.escapeHtml(h.starred ? ctx.t('hist.unstar') : ctx.t('hist.star'))}</button>
+              <button type="button" class="btn-ghost-sm text-danger" data-del-h="${ctx.escapeHtml(h.id)}">${ctx.escapeHtml(ctx.t('hist.del'))}</button>
             </div>
           </div>`
           )
@@ -185,7 +197,7 @@ function drawHistoryList(ctx) {
   for (const b of listEl.querySelectorAll('[data-copy-h]')) {
     b.addEventListener('click', () => {
       const h = ctx.state.history.find((x) => x.id === b.dataset.copyH);
-      if (h) ctx.copyText(h.upgradedPrompt, '已复制历史升级结果');
+      if (h) ctx.copyText(h.upgradedPrompt, ctx.t('hist.copied'));
     });
   }
   for (const b of listEl.querySelectorAll('[data-star-h]')) {
@@ -204,18 +216,18 @@ function drawHistoryList(ctx) {
       ctx.state.history = ctx.state.history.filter((x) => x.id !== b.dataset.delH);
       ctx.persistHistory();
       drawHistoryList(ctx);
-      ctx.showToast('已删除记录');
+      ctx.showToast(ctx.t('hist.deleted'));
     });
   }
 }
 
-export function renderLinterHistoryView(ctx) {
+export function renderLinterHistoryView(ctx, { forceRerender = false } = {}) {
   const root = document.getElementById('view-linter');
-  const alreadyMounted = Boolean(document.getElementById('history-list') && document.getElementById('linter-input'));
-  if (alreadyMounted) {
+  const existingTa = document.getElementById('linter-input');
+  const alreadyMounted = Boolean(document.getElementById('history-list') && existingTa);
+  if (alreadyMounted && !forceRerender) {
     if (pendingLintText) {
-      const ta = document.getElementById('linter-input');
-      ta.value = pendingLintText;
+      existingTa.value = pendingLintText;
       pendingLintText = '';
       runLint(ctx, false);
     }
@@ -223,25 +235,25 @@ export function renderLinterHistoryView(ctx) {
     return;
   }
 
-  const existingVal = pendingLintText || '';
+  const existingVal = pendingLintText || (alreadyMounted && existingTa ? existingTa.value : '');
   pendingLintText = '';
 
   root.innerHTML = `
     <div class="linter-grid">
       <div class="card">
         <div class="card-header">
-          <h2 class="card-title">Anti-Slop 去 AI 味质检仪</h2>
+          <h2 class="card-title">${ctx.escapeHtml(ctx.t('lint.title'))}</h2>
           <div class="card-meta">
-            <button type="button" class="btn-ghost-sm" id="btn-fill-slop-demo">填入反面示例</button>
+            <button type="button" class="btn-ghost-sm" id="btn-fill-slop-demo">${ctx.escapeHtml(ctx.t('lint.fillDemo'))}</button>
           </div>
         </div>
         <div class="card-body">
-          <textarea id="linter-input" class="prompt-input linter-textarea" placeholder="贴入任何提示词、推文、文档或 PR 描述，立即检查破折号、不仅...而且...、抽象空词和客服套话。">${ctx.escapeHtml(existingVal)}</textarea>
+          <textarea id="linter-input" class="prompt-input linter-textarea" placeholder="${ctx.escapeHtml(ctx.t('lint.placeholder'))}">${ctx.escapeHtml(existingVal)}</textarea>
           <div class="action-row mb-lg">
-            <span class="kbd-hint">基于 anti_slop_rules.json 实时规则</span>
+            <span class="kbd-hint">${ctx.escapeHtml(ctx.t('lint.hint'))}</span>
             <div class="row-gap-md">
-              <button type="button" class="btn-secondary" id="btn-run-lint">重新检测</button>
-              <button type="button" class="btn-primary" id="btn-clean-lint">一键清理机械 AI 味</button>
+              <button type="button" class="btn-secondary" id="btn-run-lint">${ctx.escapeHtml(ctx.t('lint.rerun'))}</button>
+              <button type="button" class="btn-primary" id="btn-clean-lint">${ctx.escapeHtml(ctx.t('lint.clean'))}</button>
             </div>
           </div>
           <div id="linter-report"></div>
@@ -250,14 +262,14 @@ export function renderLinterHistoryView(ctx) {
 
       <div class="card">
         <div class="card-header">
-          <h2 class="card-title">本地转化历史 (<span id="history-count">${ctx.state.history.length}</span>)</h2>
+          <h2 class="card-title">${ctx.escapeHtml(ctx.t('hist.title'))} (<span id="history-count">${ctx.state.history.length}</span>)</h2>
           <div class="card-meta">
-            <button type="button" class="btn-ghost-sm" id="btn-export-md">导出 MD</button>
-            <button type="button" class="btn-ghost-sm" id="btn-export-json">导出 JSON</button>
+            <button type="button" class="btn-ghost-sm" id="btn-export-md">${ctx.escapeHtml(ctx.t('hist.exportMd'))}</button>
+            <button type="button" class="btn-ghost-sm" id="btn-export-json">${ctx.escapeHtml(ctx.t('hist.exportJson'))}</button>
           </div>
         </div>
         <div class="card-body">
-          <input type="text" id="history-search" class="mb-md" placeholder="搜索历史记录... (Ctrl+K)" value="${ctx.escapeHtml(historyQuery)}" />
+          <input type="text" id="history-search" class="mb-md" placeholder="${ctx.escapeHtml(ctx.t('hist.searchPh'))}" value="${ctx.escapeHtml(historyQuery)}" />
           <div id="history-list" class="history-list"></div>
         </div>
       </div>
@@ -271,7 +283,7 @@ export function renderLinterHistoryView(ctx) {
   });
 
   document.getElementById('btn-fill-slop-demo').addEventListener('click', () => {
-    ta.value = '好问题！🚀 今天深度剖析如何赋能研发效能——写提示词不仅是发号施令，而且是底层逻辑的范式转移！！！为了能够 leverage crucial AI 能力，你必须 delve 进去。你怎么看？欢迎评论区留言';
+    ta.value = ctx.isEn() ? SLOP_DEMO_EN : SLOP_DEMO_ZH;
     runLint(ctx, false);
   });
   document.getElementById('btn-run-lint').addEventListener('click', () => runLint(ctx, false));
@@ -284,17 +296,18 @@ export function renderLinterHistoryView(ctx) {
 
   document.getElementById('btn-export-json').addEventListener('click', () => {
     downloadFile('poteto-prompt-history.json', JSON.stringify(ctx.state.history, null, 2), 'application/json;charset=utf-8');
-    ctx.showToast('已导出 JSON');
+    ctx.showToast('JSON exported');
   });
 
   document.getElementById('btn-export-md').addEventListener('click', () => {
+    const locale = ctx.isEn() ? 'en-US' : 'zh-CN';
     const md = ctx.state.history
       .map(
-        (h) => `## ${new Date(h.ts).toLocaleString('zh-CN')} (${h.scoreBefore} → ${h.scoreAfter})\n\n### 原始提示词\n\n${h.rawPrompt}\n\n### 升级版\n\n\`\`\`text\n${h.upgradedPrompt}\n\`\`\`\n`
+        (h) => `## ${new Date(h.ts).toLocaleString(locale)} (${h.scoreBefore} → ${h.scoreAfter})\n\n### Raw\n\n${h.rawPrompt}\n\n### Upgraded\n\n\`\`\`text\n${h.upgradedPrompt}\n\`\`\`\n`
       )
       .join('\n---\n\n');
-    downloadFile('poteto-prompt-history.md', `# Poteto Prompt Studio 转化历史\n\n${md}`, 'text/markdown;charset=utf-8');
-    ctx.showToast('已导出 Markdown');
+    downloadFile('poteto-prompt-history.md', `# Poteto Prompt Studio History\n\n${md}`, 'text/markdown;charset=utf-8');
+    ctx.showToast('Markdown exported');
   });
 
   drawHistoryList(ctx);

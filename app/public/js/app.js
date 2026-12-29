@@ -1,10 +1,15 @@
 import { renderWorkbench, loadPromptIntoWorkbench, injectTermIntoWorkbench, handleClipboardCandidate } from './workbench.js';
 import { renderPatternsView, renderLexiconView } from './library.js';
 import { renderLinterHistoryView, sendToLinter } from './linter-history.js';
+import { t, isEn, getUiLang, toggleUiLang, applyStaticTranslations } from './i18n.js';
 
 const STORAGE_SETTINGS = 'poteto_studio_settings_v1';
 const STORAGE_HISTORY = 'poteto_studio_history_v1';
 const STORAGE_THEME = 'poteto_studio_theme_v1';
+
+const REPO_URL = 'https://github.com/Xshaw12138/poteto-prompt-studio';
+const ISSUES_URL = `${REPO_URL}/issues`;
+const RELEASES_LATEST_URL = `${REPO_URL}/releases/latest`;
 
 const LLM_PRESETS = {
   deepseek: { provider: 'openai-compatible', baseUrl: 'https://api.deepseek.com/v1', model: 'deepseek-chat', contextWindowK: 128, maxOutputK: 0 },
@@ -20,6 +25,8 @@ const OUT_PRESET_VALUES = new Set(['0', '4', '8', '16', '32', '64']);
 
 export const state = {
   kb: null,
+  presets: [],
+  version: '1.0.0',
   activeView: 'workbench',
   settings: loadSettings(),
   history: loadHistory(),
@@ -51,14 +58,14 @@ function normalizeProfiles(rawProfiles, fallbackConfig) {
         .filter((p) => p && typeof p === 'object')
         .map((p) => ({
           id: String(p.id || makeProfileId()),
-          name: String(p.name || p.config?.model || '未命名配置').trim() || '未命名配置',
+          name: String(p.name || p.config?.model || t('settings.profile.unnamed')).trim() || t('settings.profile.unnamed'),
           config: { ...base, ...(p.config || {}) },
         }))
     : [];
   if (list.length === 0) {
     list.push({
       id: 'default',
-      name: fallbackConfig?.model ? `默认 (${fallbackConfig.model})` : '默认配置',
+      name: fallbackConfig?.model ? t('settings.profile.defaultWithModel', { model: fallbackConfig.model }) : t('settings.profile.defaultName'),
       config: { ...base, ...(fallbackConfig || {}) },
     });
   }
@@ -87,7 +94,7 @@ function loadSettings() {
   return {
     mode: 'offline',
     activeProfileId: 'default',
-    profiles: [{ id: 'default', name: '默认配置', config: baseCfg }],
+    profiles: [{ id: 'default', name: t('settings.profile.defaultName'), config: baseCfg }],
     llmConfig: baseCfg,
   };
 }
@@ -109,7 +116,7 @@ export function saveSettings(next) {
   updateEnginePill();
   const runBtn = document.getElementById('btn-transform');
   if (runBtn && !runBtn.disabled) {
-    runBtn.textContent = state.settings.mode === 'llm' ? '升级提示词 (LLM)' : '升级提示词 (离线)';
+    runBtn.textContent = state.settings.mode === 'llm' ? t('engine.btn.llm') : t('engine.btn.offline');
   }
 }
 
@@ -130,7 +137,7 @@ export function addHistoryEntry(rawPrompt, result) {
     mode: result.mode,
     scoreBefore: result.scores?.before?.total ?? 0,
     scoreAfter: result.scores?.after?.total ?? 0,
-    symptoms: result.diagnosis?.symptoms?.map((s) => s.label) || [],
+    symptoms: result.diagnosis?.symptoms?.map((s) => ({ label: s.label, en: s.en || s.label })) || [],
     starred: false,
     result,
   };
@@ -154,6 +161,15 @@ export function escapeHtml(str) {
     .replace(/'/g, '&#39;');
 }
 
+function openExternalUrl(url) {
+  if (!/^https?:\/\//i.test(String(url || ''))) return;
+  if (window.potetoDesktop && typeof window.potetoDesktop.openExternal === 'function') {
+    window.potetoDesktop.openExternal(url);
+  } else {
+    window.open(url, '_blank', 'noopener,noreferrer');
+  }
+}
+
 let toastTimer = null;
 export function showToast(msg) {
   const el = document.getElementById('toast');
@@ -165,26 +181,29 @@ export function showToast(msg) {
 }
 
 const copiedTimers = new WeakMap();
-export function flashCopied(btn, label = '✓ 已复制', ms = 1500) {
+export function flashCopied(btn, label = null, ms = 1500) {
   if (!btn) return;
+  const text = label || t('wb.copiedBadge');
   if (!btn.dataset.origLabel) btn.dataset.origLabel = btn.textContent;
-  btn.textContent = label;
+  btn.textContent = text;
   btn.classList.add('is-copied');
   clearTimeout(copiedTimers.get(btn));
   const tid = setTimeout(() => {
-    btn.textContent = btn.dataset.origLabel || label;
+    btn.textContent = btn.dataset.origLabel || text;
+    delete btn.dataset.origLabel;
     btn.classList.remove('is-copied');
   }, ms);
   copiedTimers.set(btn, tid);
 }
 
-export async function copyText(text, label = '已复制到剪贴板', triggerBtn = null) {
+export async function copyText(text, label = null, triggerBtn = null) {
+  const toastMsg = label || t('wb.copied');
   state.lastAppCopiedText = String(text || '').trim();
   try {
     if (navigator.clipboard && window.isSecureContext) {
       await navigator.clipboard.writeText(text);
       flashCopied(triggerBtn);
-      showToast(label);
+      showToast(toastMsg);
       return;
     }
     throw new Error('Insecure context fallback');
@@ -197,7 +216,7 @@ export async function copyText(text, label = '已复制到剪贴板', triggerBtn
     document.execCommand('copy');
     ta.remove();
     flashCopied(triggerBtn);
-    showToast(label);
+    showToast(toastMsg);
   }
 }
 
@@ -246,18 +265,26 @@ function updateEnginePill() {
   const pill = document.getElementById('btn-open-settings');
   const dot = document.getElementById('engine-dot');
   const label = document.getElementById('engine-pill-label');
-  if (state.settings.mode === 'llm') {
+  if (!dot || !label) return;
+  if (state.settings.mode === 'llm' && !window.__POTETO_STATIC_DEMO__) {
     const cfg = state.settings.llmConfig;
-    const ctxText = Number(cfg.contextWindowK) > 0 ? `${cfg.contextWindowK}K` : '自动';
-    const outText = Number(cfg.maxOutputK) > 0 ? `${cfg.maxOutputK}K` : '自动';
+    const ctxText = Number(cfg.contextWindowK) > 0 ? `${cfg.contextWindowK}K` : t('engine.pill.auto');
+    const outText = Number(cfg.maxOutputK) > 0 ? `${cfg.maxOutputK}K` : t('engine.pill.auto');
+    const effortText = cfg.reasoningEffort ? t('engine.pill.effort', { effort: cfg.reasoningEffort }) : '';
     dot.classList.add('llm');
-    label.textContent = `LLM: ${cfg.model || '未配置'}`;
-    if (pill) pill.title = `点击配置 · 上下文 ${ctxText} / 输出 ${outText}${cfg.reasoningEffort ? ` / 推理 ${cfg.reasoningEffort}` : ''}`;
+    label.textContent = `LLM: ${cfg.model || t('engine.pill.unconfigured')}`;
+    if (pill) pill.title = t('engine.pill.llmTip', { ctx: ctxText, out: outText, effort: effortText });
   } else {
     dot.classList.remove('llm');
-    label.textContent = '离线规则引擎';
-    if (pill) pill.title = '配置引擎与大模型 API';
+    label.textContent = window.__POTETO_STATIC_DEMO__ ? t('engine.offline.demo') : t('engine.offline');
+    if (pill) pill.title = t('engine.open.title');
   }
+}
+
+function syncSettingsSub() {
+  const sub = document.getElementById('settings-sub');
+  if (!sub) return;
+  sub.textContent = window.__POTETO_STATIC_DEMO__ ? t('settings.sub.demo') : t('settings.sub');
 }
 
 function initTheme() {
@@ -283,6 +310,27 @@ function initTheme() {
     btn.classList.remove('theme-spin');
     void btn.offsetWidth;
     btn.classList.add('theme-spin');
+  });
+}
+
+function initLanguageToggle() {
+  const btn = document.getElementById('btn-lang-toggle');
+  if (!btn) return;
+  applyStaticTranslations();
+  syncSettingsSub();
+  btn.addEventListener('click', () => {
+    toggleUiLang();
+    applyStaticTranslations();
+    syncSettingsSub();
+    updateEnginePill();
+    if (state.kb) {
+      renderWorkbench(ctx, { preserveState: true });
+      renderPatternsView(ctx);
+      renderLexiconView(ctx);
+      renderLinterHistoryView(ctx, { forceRerender: true });
+    }
+    requestAnimationFrame(() => positionNavGlider(false));
+    showToast(t('lang.switched'));
   });
 }
 
@@ -387,7 +435,7 @@ function initSettingsModal() {
     if (idx === -1) return;
     draftProfiles[idx] = {
       ...draftProfiles[idx],
-      name: (profileNameEl.value || '').trim() || modelEl.value.trim() || '未命名配置',
+      name: (profileNameEl.value || '').trim() || modelEl.value.trim() || t('settings.profile.unnamed'),
       config: buildDraftConfig(),
     };
   }
@@ -419,7 +467,7 @@ function initSettingsModal() {
     profileNameEl.addEventListener('input', () => {
       const idx = draftProfiles.findIndex((p) => p.id === draftActiveId);
       if (idx === -1) return;
-      draftProfiles[idx].name = profileNameEl.value.trim() || '未命名配置';
+      draftProfiles[idx].name = profileNameEl.value.trim() || t('settings.profile.unnamed');
       const opt = profileSelectEl?.querySelector(`option[value="${draftActiveId}"]`);
       if (opt) opt.textContent = draftProfiles[idx].name;
     });
@@ -430,7 +478,7 @@ function initSettingsModal() {
       stashCurrentDraftProfile();
       const newId = makeProfileId();
       const copyCfg = buildDraftConfig();
-      const newName = `新档案 ${draftProfiles.length + 1}`;
+      const newName = t('settings.profile.newName', { n: draftProfiles.length + 1 });
       draftProfiles.push({ id: newId, name: newName, config: copyCfg });
       draftActiveId = newId;
       renderProfileSelect();
@@ -438,7 +486,7 @@ function initSettingsModal() {
         profileNameEl.focus();
         profileNameEl.select();
       }
-      showToast(`已新建档案：${newName}`);
+      showToast(t('settings.profile.created', { name: newName }));
     });
   }
 
@@ -450,7 +498,7 @@ function initSettingsModal() {
       draftActiveId = draftProfiles[0].id;
       renderProfileSelect();
       fillFormFromConfig(draftProfiles[0].config);
-      showToast(`已删除档案：${removed?.name || ''}`);
+      showToast(t('settings.profile.deleted', { name: removed?.name || '' }));
     });
   }
 
@@ -462,14 +510,14 @@ function initSettingsModal() {
   function renderFetchedModels(models, endpoint) {
     fetchedModelsWrap.classList.remove('hidden');
     if (!models.length) {
-      fetchedModelsWrap.innerHTML = `<div class="fetched-models-err">接口 ${escapeHtml(endpoint)} 返回了空的模型列表。</div>`;
+      fetchedModelsWrap.innerHTML = `<div class="fetched-models-err">${escapeHtml(t('settings.modelsEmpty', { endpoint }))}</div>`;
       return;
     }
     const showFilter = models.length > 12;
     fetchedModelsWrap.innerHTML = `
       <div class="fetched-models-head">
-        <span>已拉取 ${models.length} 个可用模型（点击填入）</span>
-        ${showFilter ? '<input type="text" class="fetched-models-filter" id="fetched-models-filter" placeholder="筛选模型..." />' : ''}
+        <span>${escapeHtml(t('settings.modelsCount', { count: models.length }))}</span>
+        ${showFilter ? `<input type="text" class="fetched-models-filter" id="fetched-models-filter" placeholder="${escapeHtml(t('settings.modelsFilter'))}" />` : ''}
       </div>
       <div class="fetched-models-list" id="fetched-models-list"></div>
     `;
@@ -487,7 +535,7 @@ function initSettingsModal() {
         chip.addEventListener('click', () => {
           modelEl.value = chip.dataset.pickModel;
           for (const x of listEl.querySelectorAll('[data-pick-model]')) x.classList.toggle('active', x === chip);
-          showToast(`已选择模型: ${modelEl.value}`);
+          showToast(t('settings.modelPicked', { model: modelEl.value }));
         });
       }
     };
@@ -508,6 +556,7 @@ function initSettingsModal() {
   }
 
   function open() {
+    syncSettingsSub();
     draftProfiles = state.settings.profiles.map((p) => ({
       id: p.id,
       name: p.name,
@@ -520,6 +569,7 @@ function initSettingsModal() {
     renderProfileSelect();
     const active = draftProfiles.find((p) => p.id === draftActiveId) || draftProfiles[0];
     fillFormFromConfig(active.config);
+    toggleKeyBtn.textContent = apiKeyEl.type === 'password' ? t('settings.show') : t('settings.hide');
     modal.classList.remove('hidden');
   }
 
@@ -554,7 +604,7 @@ function initSettingsModal() {
       setKControl(ctxPresetEl, ctxCustomEl, p.contextWindowK, CTX_PRESET_VALUES, 128);
       setKControl(outPresetEl, outCustomEl, p.maxOutputK, OUT_PRESET_VALUES, 0);
       clearFetchedModels();
-      showToast(`已填入 ${c.textContent} 预设`);
+      showToast(t('settings.preset.filled', { name: c.textContent }));
     });
   }
 
@@ -565,14 +615,14 @@ function initSettingsModal() {
   toggleKeyBtn.addEventListener('click', () => {
     const isPwd = apiKeyEl.type === 'password';
     apiKeyEl.type = isPwd ? 'text' : 'password';
-    toggleKeyBtn.textContent = isPwd ? '隐藏' : '显示';
+    toggleKeyBtn.textContent = isPwd ? t('settings.hide') : t('settings.show');
   });
 
   fetchModelsBtn.addEventListener('click', async () => {
     fetchModelsBtn.disabled = true;
-    fetchModelsBtn.textContent = '获取中...';
+    fetchModelsBtn.textContent = t('settings.fetchingModels');
     fetchedModelsWrap.classList.remove('hidden');
-    fetchedModelsWrap.innerHTML = '<div class="fetched-models-head">正在请求模型列表...</div>';
+    fetchedModelsWrap.innerHTML = `<div class="fetched-models-head">${escapeHtml(t('settings.fetchingModelsMsg'))}</div>`;
     try {
       const res = await fetch('/api/list-models', {
         method: 'POST',
@@ -592,15 +642,15 @@ function initSettingsModal() {
         renderFetchedModels(data.models || [], data.endpoint || '');
       }
     } catch (err) {
-      fetchedModelsWrap.innerHTML = `<div class="fetched-models-err">网络错误: ${escapeHtml(err.message)}</div>`;
+      fetchedModelsWrap.innerHTML = `<div class="fetched-models-err">${escapeHtml(t('settings.netErr', { err: err.message }))}</div>`;
     } finally {
       fetchModelsBtn.disabled = false;
-      fetchModelsBtn.textContent = '获取模型';
+      fetchModelsBtn.textContent = t('settings.fetchModels');
     }
   });
 
   testBtn.addEventListener('click', async () => {
-    testStatus.textContent = '正在测试连接...';
+    testStatus.textContent = t('settings.testing');
     testStatus.className = 'test-status';
     try {
       const res = await fetch('/api/test-llm', {
@@ -610,14 +660,14 @@ function initSettingsModal() {
       });
       const data = await res.json();
       if (!res.ok || !data.ok) {
-        testStatus.textContent = `失败: ${data.error || res.statusText}`;
+        testStatus.textContent = t('settings.testFail', { err: data.error || res.statusText });
         testStatus.className = 'test-status err';
       } else {
-        testStatus.textContent = `连接成功 (${data.replyPreview || 'OK'})`;
+        testStatus.textContent = t('settings.testOk', { preview: data.replyPreview || 'OK' });
         testStatus.className = 'test-status ok';
       }
     } catch (err) {
-      testStatus.textContent = `网络错误: ${err.message}`;
+      testStatus.textContent = t('settings.netErr', { err: err.message });
       testStatus.className = 'test-status err';
     }
   });
@@ -632,7 +682,7 @@ function initSettingsModal() {
       llmConfig: active.config,
     });
     close();
-    showToast(draftMode === 'llm' ? `已保存并启用档案：${active.name}` : '已切换至离线规则引擎模式');
+    showToast(draftMode === 'llm' ? t('settings.savedLlm', { name: active.name }) : t('settings.savedOffline'));
   });
 
   if (exportSnapshotBtn) {
@@ -646,9 +696,7 @@ function initSettingsModal() {
             const kbData = await kbRes.json();
             if (kbData.ok && kbData.customKb) customKb = kbData.customKb;
           }
-        } catch {
-          // Proceed with empty customKb fallback if unreachable
-        }
+        } catch {}
         const redactApiKeys = Boolean(redactChk?.checked);
         const profiles = state.settings.profiles.map((p) => ({
           id: p.id,
@@ -678,7 +726,7 @@ function initSettingsModal() {
         a.download = `poteto-workspace-snapshot-${day}.json`;
         a.click();
         URL.revokeObjectURL(url);
-        showToast(redactApiKeys ? '已导出脱敏工作区快照' : '已导出含 Key 全量工作区快照');
+        showToast(redactApiKeys ? t('settings.backup.exportedRedacted') : t('settings.backup.exportedFull'));
       } finally {
         exportSnapshotBtn.disabled = false;
       }
@@ -704,11 +752,33 @@ function initSettingsModal() {
           state.history = merged;
           persistHistory();
           if (state.activeView === 'linter') renderLinterHistoryView(ctx);
-          showToast(`已导入历史记录（共 ${state.history.length} 条）`);
+          showToast(t('settings.backup.historyImported', { count: state.history.length }));
+          return;
+        }
+        if (data && data.schema === 'poteto_kb_preset_v1' && data.customKb) {
+          const kbRes = await fetch('/api/custom-kb', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ action: 'import_bulk', item: { mode: 'merge', customKb: data.customKb } }),
+          });
+          if (kbRes.status === 403) {
+            showToast(t('lib.readonlyNotice'));
+            return;
+          }
+          const kbData = await kbRes.json();
+          if (!kbRes.ok || !kbData.ok) {
+            showToast(kbData.error || t('settings.backup.invalid'));
+            return;
+          }
+          const c = kbData.importedCounts || {};
+          const added = (c.terms || 0) + (c.patterns || 0) + (c.banned || 0);
+          await reloadKnowledge();
+          const packName = isEn() ? (data.name_en || data.name_zh || data.id) : (data.name_zh || data.name_en || data.id);
+          showToast(t('settings.backup.presetImported', { name: packName, count: added }));
           return;
         }
         if (!data || data.schema !== 'poteto_workspace_snapshot_v1') {
-          showToast('快照格式无效：请导入 Poteto 工作区快照 JSON');
+          showToast(t('settings.backup.invalid'));
           return;
         }
 
@@ -734,7 +804,7 @@ function initSettingsModal() {
             } else {
               const nextP = {
                 id: String(rawP.id || makeProfileId()),
-                name: String(rawP.name || pCfg.model || '导入档案'),
+                name: String(rawP.name || pCfg.model || t('settings.profile.unnamed')),
                 config: pCfg,
               };
               localProfiles.push(nextP);
@@ -781,18 +851,18 @@ function initSettingsModal() {
             body: JSON.stringify({ action: 'import_bulk', item: { mode: 'merge', customKb: data.customKb } }),
           });
           if (kbRes.status === 403) {
-            kbNote = '（定制库受局域网只读保护跳过）';
+            kbNote = t('settings.backup.kbReadOnly');
           } else if (kbRes.ok) {
             const kbData = await kbRes.json();
             const c = kbData.importedCounts || {};
-            kbNote = ` · 词库 +${(c.terms || 0) + (c.patterns || 0) + (c.banned || 0)}`;
+            kbNote = t('settings.backup.kbNote', { count: (c.terms || 0) + (c.patterns || 0) + (c.banned || 0) });
             await reloadKnowledge();
           }
         }
 
-        showToast(`还原完成：档案 ${mergedProfileCount} 个 · 历史 +${mergedHistoryCount}${kbNote}`);
+        showToast(t('settings.backup.restored', { profiles: mergedProfileCount, history: mergedHistoryCount, kbNote }));
       } catch (err) {
-        showToast(`导入失败：${err.message || 'JSON 解析错误'}`);
+        showToast(t('settings.backup.importFail', { err: err.message || 'JSON parse error' }));
       }
     });
   }
@@ -812,18 +882,18 @@ function initEngineQuickSwitcher() {
   };
 
   const render = () => {
-    const isOffline = state.settings.mode !== 'llm';
+    const isOffline = state.settings.mode !== 'llm' || Boolean(window.__POTETO_STATIC_DEMO__);
     popover.innerHTML = `
-      <div class="dm-section-label">快速切换引擎</div>
+      <div class="dm-section-label">${escapeHtml(t('engine.pop.switch'))}</div>
       <button type="button" class="dm-item" role="menuitemradio" aria-checked="${isOffline}" data-quick-mode="offline">
         <span class="dm-item-text">
-          <span>离线规则引擎</span>
-          <span class="dm-item-sub">零 Key · 即开即用</span>
+          <span>${escapeHtml(t('engine.offline'))}</span>
+          <span class="dm-item-sub">${escapeHtml(t('engine.pop.offlineSub'))}</span>
         </span>
-        ${isOffline ? '<span class="dm-item-action">当前</span>' : ''}
+        ${isOffline ? `<span class="dm-item-action">${escapeHtml(t('engine.pop.current'))}</span>` : ''}
       </button>
       <div class="dm-sep" role="separator"></div>
-      <div class="dm-section-label">已保存的模型档案 (${state.settings.profiles.length})</div>
+      <div class="dm-section-label">${escapeHtml(t('engine.pop.profiles', { count: state.settings.profiles.length }))}</div>
       ${state.settings.profiles
         .map((p) => {
           const active = !isOffline && state.settings.activeProfileId === p.id;
@@ -831,20 +901,20 @@ function initEngineQuickSwitcher() {
             <button type="button" class="dm-item" role="menuitemradio" aria-checked="${active}" data-quick-profile="${escapeHtml(p.id)}">
               <span class="dm-item-text">
                 <span>${escapeHtml(p.name)}</span>
-                <span class="dm-item-sub">${escapeHtml(p.config.model || '未填模型')}</span>
+                <span class="dm-item-sub">${escapeHtml(p.config.model || t('engine.pop.noModel'))}</span>
               </span>
-              ${active ? '<span class="dm-item-action">当前</span>' : ''}
+              ${active ? `<span class="dm-item-action">${escapeHtml(t('engine.pop.current'))}</span>` : ''}
             </button>`;
         })
         .join('')}
       <div class="dm-sep" role="separator"></div>
-      <button type="button" class="dm-item" role="menuitem" id="quick-open-full-settings">管理档案与 API 设置...</button>
+      <button type="button" class="dm-item" role="menuitem" id="quick-open-full-settings">${escapeHtml(t('engine.pop.manage'))}</button>
     `;
 
     popover.querySelector('[data-quick-mode="offline"]')?.addEventListener('click', () => {
       saveSettings({ ...state.settings, mode: 'offline' });
       close();
-      showToast('已切换至离线规则引擎');
+      showToast(t('settings.quickOffline'));
     });
     for (const el of popover.querySelectorAll('[data-quick-profile]')) {
       el.addEventListener('click', () => {
@@ -858,7 +928,7 @@ function initEngineQuickSwitcher() {
           llmConfig: { ...target.config },
         });
         close();
-        showToast(`已切换至档案：${target.name}`);
+        showToast(t('settings.quickProfile', { name: target.name }));
       });
     }
     popover.querySelector('#quick-open-full-settings')?.addEventListener('click', () => {
@@ -905,6 +975,9 @@ async function reloadKnowledge() {
 
 const ctx = {
   state,
+  t,
+  isEn,
+  getUiLang,
   escapeHtml,
   showToast,
   copyText,
@@ -935,20 +1008,22 @@ const ctx = {
   },
 };
 
-function initDesktopMenu() {
-  const api = window.potetoDesktop;
-  if (!api || !api.isDesktop) return;
-
+function initAppMenu() {
+  const api = window.potetoDesktop && window.potetoDesktop.isDesktop ? window.potetoDesktop : null;
+  const isDesktop = Boolean(api);
   const wrap = document.getElementById('desktop-menu-wrap');
   const btn = document.getElementById('btn-desktop-menu');
   const popover = document.getElementById('desktop-menu-popover');
   if (!wrap || !btn || !popover) return;
 
-  document.documentElement.classList.add('is-desktop');
+  if (isDesktop) {
+    document.documentElement.classList.add('is-desktop');
+  }
   wrap.classList.remove('hidden');
 
   let open = false;
   let info = null;
+  let updateState = null;
 
   const closeMenu = () => {
     open = false;
@@ -956,180 +1031,227 @@ function initDesktopMenu() {
     btn.setAttribute('aria-expanded', 'false');
   };
 
-  const renderMenu = () => {
-    if (!info) {
-      popover.innerHTML = '<div class="dm-empty">正在读取桌面端状态...</div>';
-      return;
+  const renderUpdateStatus = () => {
+    if (!updateState) return '';
+    if (updateState.status === 'checking') {
+      return `<div class="dm-update-status" role="status">${escapeHtml(t('menu.checking'))}</div>`;
     }
-    const lanUrls = Array.isArray(info.lanUrls) ? info.lanUrls : [];
-    const localUrl = info.localUrl || `http://127.0.0.1:${info.boundPort || 3456}`;
+    if (updateState.status === 'ok') {
+      return `<div class="dm-update-status ok" role="status">${escapeHtml(t('menu.upToDate', { version: updateState.version }))}</div>`;
+    }
+    if (updateState.status === 'has-update') {
+      return `<div class="dm-update-status has-update" role="status"><span>${escapeHtml(t('menu.hasUpdate', { latest: updateState.latest, current: updateState.current }))}</span><button type="button" class="btn-ghost-sm dm-update-link" id="dm-open-release">${escapeHtml(t('menu.downloadRelease'))}</button></div>`;
+    }
+    return `<div class="dm-update-status err" role="status">${escapeHtml(t('menu.updateFail', { error: updateState.error }))}</div>`;
+  };
+
+  const renderMenu = () => {
+    const versionLabel = info?.version || state.version || '1.0.0';
+    const desktopSection = isDesktop && info
+      ? (() => {
+          const lanUrls = Array.isArray(info.lanUrls) ? info.lanUrls : [];
+          const localUrl = info.localUrl || `http://127.0.0.1:${info.boundPort || 3456}`;
+          return `
+            <div class="dm-section-label">${escapeHtml(t('menu.sec.lan'))}</div>
+            <button type="button" class="dm-item" role="menuitemcheckbox" aria-checked="${Boolean(info.lanEnabled)}" id="dm-toggle-lan">
+              <span>${escapeHtml(t('menu.lan.enable'))}</span>
+              <span class="dm-switch ${info.lanEnabled ? 'on' : ''}" aria-hidden="true"></span>
+            </button>
+            <button type="button" class="dm-item" role="menuitemcheckbox" aria-checked="${info.lanReadOnlyKb !== false}" id="dm-toggle-lan-readonly">
+              <span class="dm-item-text">
+                <span>${escapeHtml(t('menu.lan.readonly'))}</span>
+                <span class="dm-item-sub">${escapeHtml(t('menu.lan.readonlySub'))}</span>
+              </span>
+              <span class="dm-switch ${info.lanReadOnlyKb !== false ? 'on' : ''}" aria-hidden="true"></span>
+            </button>
+            ${
+              lanUrls.length > 0
+                ? lanUrls
+                    .map(
+                      (l) => `
+                    <button type="button" class="dm-item" role="menuitem" data-dm-copy="${escapeHtml(l.url)}">
+                      <span class="dm-item-text">
+                        <span>${escapeHtml(l.name)}</span>
+                        <span class="dm-item-sub">${escapeHtml(l.url)}</span>
+                      </span>
+                      <span class="dm-item-action">${escapeHtml(t('menu.lan.copy'))}</span>
+                    </button>`
+                    )
+                    .join('')
+                : `<div class="dm-empty">${escapeHtml(info.lanEnabled ? t('menu.lan.none') : t('menu.lan.localOnly'))}</div>`
+            }
+            <button type="button" class="dm-item" role="menuitem" id="dm-open-browser">
+              <span class="dm-item-text">
+                <span>${escapeHtml(t('menu.openBrowser'))}</span>
+                <span class="dm-item-sub">${escapeHtml(localUrl)}</span>
+              </span>
+            </button>
+            <div class="dm-sep" role="separator"></div>
+            <div class="dm-section-label">${escapeHtml(t('menu.sec.desktop'))}</div>
+            <button type="button" class="dm-item" role="menuitemcheckbox" aria-checked="${info.minimizeToTray !== false}" id="dm-toggle-tray">
+              <span>${escapeHtml(t('menu.tray'))}</span>
+              <span class="dm-switch ${info.minimizeToTray !== false ? 'on' : ''}" aria-hidden="true"></span>
+            </button>
+            <button type="button" class="dm-item" role="menuitemcheckbox" aria-checked="${Boolean(info.openAtLogin)}" id="dm-toggle-autostart">
+              <span class="dm-item-text">
+                <span>${escapeHtml(t('menu.autostart'))}</span>
+                <span class="dm-item-sub">${escapeHtml(info.canAutoLaunch === false ? t('menu.autostartSubDev') : t('menu.autostartSubPackaged'))}</span>
+              </span>
+              <span class="dm-switch ${info.openAtLogin ? 'on' : ''}" aria-hidden="true"></span>
+            </button>
+            <button type="button" class="dm-item" role="menuitemcheckbox" aria-checked="${info.shortcutEnabled !== false}" id="dm-toggle-shortcut">
+              <span class="dm-item-text">
+                <span>${escapeHtml(t('menu.shortcut'))}</span>
+                <span class="dm-item-sub">${escapeHtml(info.globalShortcut || 'Alt+Shift+P')}${info.shortcutEnabled && info.shortcutRegistered === false ? escapeHtml(t('menu.shortcutOccupied')) : ''}</span>
+              </span>
+              <span class="dm-switch ${info.shortcutEnabled !== false ? 'on' : ''}" aria-hidden="true"></span>
+            </button>
+            <div class="dm-sep" role="separator"></div>
+            <div class="dm-section-label">${escapeHtml(t('menu.sec.tools'))}</div>
+            <button type="button" class="dm-item" role="menuitem" id="dm-open-backup">${escapeHtml(t('menu.backup'))}</button>
+            <button type="button" class="dm-item" role="menuitem" data-dm-path="kb">${escapeHtml(t('menu.openKb'))}</button>
+            <button type="button" class="dm-item" role="menuitem" data-dm-path="userData">${escapeHtml(t('menu.openData'))}</button>
+            <button type="button" class="dm-item" role="menuitem" data-dm-win="reload">
+              <span>${escapeHtml(t('menu.reload'))}</span>
+              <span class="dm-item-sub">Ctrl+R</span>
+            </button>
+            <button type="button" class="dm-item" role="menuitem" data-dm-win="toggleDevTools">
+              <span>${escapeHtml(t('menu.devtools'))}</span>
+              <span class="dm-item-sub">F12</span>
+            </button>
+            <div class="dm-sep" role="separator"></div>
+          `;
+        })()
+      : `
+        <div class="dm-section-label">${escapeHtml(t('menu.sec.tools'))}</div>
+        <button type="button" class="dm-item" role="menuitem" id="dm-open-backup">${escapeHtml(t('menu.backup'))}</button>
+        <div class="dm-sep" role="separator"></div>
+      `;
+
+    const modeBadge = isDesktop ? '' : ` · ${window.__POTETO_STATIC_DEMO__ ? t('menu.demoBadge') : t('menu.webBadge')}`;
+
     popover.innerHTML = `
-      <div class="dm-section-label">局域网共享</div>
-      <button type="button" class="dm-item" role="menuitemcheckbox" aria-checked="${Boolean(info.lanEnabled)}" id="dm-toggle-lan">
-        <span>开放局域网访问</span>
-        <span class="dm-switch ${info.lanEnabled ? 'on' : ''}" aria-hidden="true"></span>
-      </button>
-      <button type="button" class="dm-item" role="menuitemcheckbox" aria-checked="${info.lanReadOnlyKb !== false}" id="dm-toggle-lan-readonly">
-        <span class="dm-item-text">
-          <span>来宾只读保护（禁改定制库）</span>
-          <span class="dm-item-sub">仅本机可增删自定义术语与模板</span>
-        </span>
-        <span class="dm-switch ${info.lanReadOnlyKb !== false ? 'on' : ''}" aria-hidden="true"></span>
-      </button>
+      ${isDesktop && !info ? `<div class="dm-empty">${escapeHtml(t('menu.loading'))}</div>` : desktopSection}
+      <div class="dm-section-label">${escapeHtml(t('menu.sec.oss'))}</div>
+      <button type="button" class="dm-item" role="menuitem" id="dm-check-update">${escapeHtml(t('menu.checkUpdate'))}</button>
+      ${renderUpdateStatus()}
+      <button type="button" class="dm-item" role="menuitem" data-dm-ext="${REPO_URL}">${escapeHtml(t('menu.githubRepo'))}</button>
+      <button type="button" class="dm-item" role="menuitem" data-dm-ext="${ISSUES_URL}">${escapeHtml(t('menu.reportIssue'))}</button>
+      ${isDesktop ? '' : `<button type="button" class="dm-item" role="menuitem" data-dm-ext="${RELEASES_LATEST_URL}">${escapeHtml(t('menu.downloadDesktop'))}</button>`}
       ${
-        lanUrls.length > 0
-          ? lanUrls
-              .map(
-                (l) => `
-              <button type="button" class="dm-item" role="menuitem" data-dm-copy="${escapeHtml(l.url)}">
-                <span class="dm-item-text">
-                  <span>${escapeHtml(l.name)}</span>
-                  <span class="dm-item-sub">${escapeHtml(l.url)}</span>
-                </span>
-                <span class="dm-item-action">复制</span>
-              </button>`
-              )
-              .join('')
-          : `<div class="dm-empty">${info.lanEnabled ? '未检测到可用的局域网 IPv4 地址' : '当前仅限本机访问'}</div>`
+        isDesktop
+          ? `<div class="dm-sep" role="separator"></div>
+             <button type="button" class="dm-item dm-item-danger" role="menuitem" data-dm-win="quit">
+               <span>${escapeHtml(t('menu.quit'))}</span>
+               <span class="dm-item-sub">Ctrl+Q</span>
+             </button>`
+          : ''
       }
-      <button type="button" class="dm-item" role="menuitem" id="dm-open-browser">
-        <span class="dm-item-text">
-          <span>在默认浏览器打开</span>
-          <span class="dm-item-sub">${escapeHtml(localUrl)}</span>
-        </span>
-      </button>
-      <div class="dm-sep" role="separator"></div>
-      <div class="dm-section-label">桌面常驻</div>
-      <button type="button" class="dm-item" role="menuitemcheckbox" aria-checked="${info.minimizeToTray !== false}" id="dm-toggle-tray">
-        <span>关闭时最小化到托盘</span>
-        <span class="dm-switch ${info.minimizeToTray !== false ? 'on' : ''}" aria-hidden="true"></span>
-      </button>
-      <button type="button" class="dm-item" role="menuitemcheckbox" aria-checked="${Boolean(info.openAtLogin)}" id="dm-toggle-autostart">
-        <span class="dm-item-text">
-          <span>开机静默启动入托盘</span>
-          <span class="dm-item-sub">${info.canAutoLaunch === false ? '仅打包版客户端可用' : '登录系统后自动驻留托盘'}</span>
-        </span>
-        <span class="dm-switch ${info.openAtLogin ? 'on' : ''}" aria-hidden="true"></span>
-      </button>
-      <button type="button" class="dm-item" role="menuitemcheckbox" aria-checked="${info.shortcutEnabled !== false}" id="dm-toggle-shortcut">
-        <span class="dm-item-text">
-          <span>全局快捷键唤起</span>
-          <span class="dm-item-sub">${escapeHtml(info.globalShortcut || 'Alt+Shift+P')}${info.shortcutEnabled && info.shortcutRegistered === false ? ' · 已被占用' : ''}</span>
-        </span>
-        <span class="dm-switch ${info.shortcutEnabled !== false ? 'on' : ''}" aria-hidden="true"></span>
-      </button>
-      <div class="dm-sep" role="separator"></div>
-      <div class="dm-section-label">工具与数据</div>
-      <button type="button" class="dm-item" role="menuitem" id="dm-open-backup">备份 / 导入工作区快照...</button>
-      <button type="button" class="dm-item" role="menuitem" data-dm-path="kb">打开知识库目录</button>
-      <button type="button" class="dm-item" role="menuitem" data-dm-path="userData">打开应用数据目录</button>
-      <button type="button" class="dm-item" role="menuitem" data-dm-win="reload">
-        <span>刷新页面</span>
-        <span class="dm-item-sub">Ctrl+R</span>
-      </button>
-      <button type="button" class="dm-item" role="menuitem" data-dm-win="toggleDevTools">
-        <span>开发者工具</span>
-        <span class="dm-item-sub">F12</span>
-      </button>
-      <div class="dm-sep" role="separator"></div>
-      <button type="button" class="dm-item dm-item-danger" role="menuitem" data-dm-win="quit">
-        <span>退出应用</span>
-        <span class="dm-item-sub">Ctrl+Q</span>
-      </button>
       <div class="dm-footer">
         <span>Poteto Prompt Studio</span>
-        <span>v${escapeHtml(info.version || '1.0.0')}</span>
+        <span>v${escapeHtml(versionLabel)}${escapeHtml(modeBadge)}</span>
       </div>
     `;
 
-    const toggleLanBtn = document.getElementById('dm-toggle-lan');
-    if (toggleLanBtn) {
-      toggleLanBtn.addEventListener('click', async () => {
-        const res = await api.toggleLan(!info.lanEnabled);
-        if (res && res.info) info = res.info;
-        renderMenu();
-        if (res && res.ok) {
-          showToast(info.lanEnabled ? '已开放局域网访问' : '已切换为仅本机访问');
+    document.getElementById('dm-open-backup')?.addEventListener('click', () => {
+      closeMenu();
+      ctx.openSettingsToBackup();
+    });
+
+    document.getElementById('dm-check-update')?.addEventListener('click', async () => {
+      updateState = { status: 'checking' };
+      renderMenu();
+      try {
+        const res = await fetch('/api/check-update');
+        const data = await res.json();
+        if (!res.ok || !data.ok) {
+          updateState = { status: 'err', error: data.error || `HTTP ${res.status}` };
+        } else if (data.hasUpdate) {
+          updateState = {
+            status: 'has-update',
+            latest: data.latestVersion,
+            current: data.currentVersion,
+            releaseUrl: data.releaseUrl || RELEASES_LATEST_URL,
+          };
         } else {
-          showToast(`切换失败: ${res?.error || '未知错误'}`);
+          updateState = { status: 'ok', version: data.currentVersion || versionLabel };
         }
-      });
-    }
-    const toggleLanReadOnlyBtn = document.getElementById('dm-toggle-lan-readonly');
-    if (toggleLanReadOnlyBtn && typeof api.toggleLanReadOnly === 'function') {
-      toggleLanReadOnlyBtn.addEventListener('click', async () => {
-        const res = await api.toggleLanReadOnly(!(info.lanReadOnlyKb !== false));
-        if (res && res.info) info = res.info;
-        renderMenu();
-        await reloadKnowledge();
-        showToast(info.lanReadOnlyKb !== false ? '已开启局域网来宾只读保护' : '已允许局域网访客修改定制库');
-      });
-    }
-    const toggleTrayBtn = document.getElementById('dm-toggle-tray');
-    if (toggleTrayBtn && typeof api.toggleTray === 'function') {
-      toggleTrayBtn.addEventListener('click', async () => {
-        const res = await api.toggleTray(!(info.minimizeToTray !== false));
-        if (res && res.info) info = res.info;
-        renderMenu();
-        showToast(info.minimizeToTray !== false ? '已开启关闭最小化到托盘' : '已设为关闭即退出');
-      });
-    }
-    const toggleAutoStartBtn = document.getElementById('dm-toggle-autostart');
-    if (toggleAutoStartBtn && typeof api.toggleAutoStart === 'function') {
-      toggleAutoStartBtn.addEventListener('click', async () => {
-        if (info.canAutoLaunch === false) {
-          showToast('仅在打包后的桌面客户端中支持开机自启');
-          return;
-        }
-        const res = await api.toggleAutoStart(!info.openAtLogin);
-        if (res && res.info) info = res.info;
-        renderMenu();
-        if (res && !res.ok && res.error) {
-          showToast(res.error);
-        } else {
-          showToast(info.openAtLogin ? '已开启开机静默启动入托盘' : '已关闭开机自启');
-        }
-      });
-    }
-    const openBackupBtn = document.getElementById('dm-open-backup');
-    if (openBackupBtn) {
-      openBackupBtn.addEventListener('click', () => {
-        closeMenu();
-        ctx.openSettingsToBackup();
-      });
-    }
-    const toggleShortcutBtn = document.getElementById('dm-toggle-shortcut');
-    if (toggleShortcutBtn && typeof api.toggleShortcut === 'function') {
-      toggleShortcutBtn.addEventListener('click', async () => {
-        const res = await api.toggleShortcut(!(info.shortcutEnabled !== false));
-        if (res && res.info) info = res.info;
-        renderMenu();
-        if (res && res.info?.shortcutEnabled && res.info?.shortcutRegistered === false) {
-          showToast('快捷键 Alt+Shift+P 已被其他软件占用');
-        } else {
-          showToast(info.shortcutEnabled !== false ? '已开启全局快捷键唤起 (Alt+Shift+P)' : '已关闭全局快捷键');
-        }
-      });
-    }
-    const openBrowserBtn = document.getElementById('dm-open-browser');
-    if (openBrowserBtn) {
-      openBrowserBtn.addEventListener('click', () => {
-        api.openExternal(localUrl);
+      } catch (err) {
+        updateState = { status: 'err', error: err.message || 'Network error' };
+      }
+      if (open) renderMenu();
+    });
+
+    document.getElementById('dm-open-release')?.addEventListener('click', () => {
+      openExternalUrl(updateState?.releaseUrl || RELEASES_LATEST_URL);
+      closeMenu();
+    });
+
+    for (const el of popover.querySelectorAll('[data-dm-ext]')) {
+      el.addEventListener('click', () => {
+        openExternalUrl(el.dataset.dmExt);
         closeMenu();
       });
     }
+
+    if (!isDesktop || !info) return;
+
+    const localUrl = info.localUrl || `http://127.0.0.1:${info.boundPort || 3456}`;
+    document.getElementById('dm-toggle-lan')?.addEventListener('click', async () => {
+      const res = await api.toggleLan(!info.lanEnabled);
+      if (res && res.info) info = res.info;
+      renderMenu();
+      showToast(res && res.ok ? (info.lanEnabled ? t('menu.lan.enable') : t('menu.lan.localOnly')) : String(res?.error || 'Error'));
+    });
+    document.getElementById('dm-toggle-lan-readonly')?.addEventListener('click', async () => {
+      const res = await api.toggleLanReadOnly(!(info.lanReadOnlyKb !== false));
+      if (res && res.info) info = res.info;
+      renderMenu();
+      await reloadKnowledge();
+      showToast(info.lanReadOnlyKb !== false ? t('menu.lan.readonly') : t('menu.lan.enable'));
+    });
+    document.getElementById('dm-toggle-tray')?.addEventListener('click', async () => {
+      const res = await api.toggleTray(!(info.minimizeToTray !== false));
+      if (res && res.info) info = res.info;
+      renderMenu();
+      showToast(t('menu.tray'));
+    });
+    document.getElementById('dm-toggle-autostart')?.addEventListener('click', async () => {
+      if (info.canAutoLaunch === false) {
+        showToast(t('menu.autostartSubDev'));
+        return;
+      }
+      const res = await api.toggleAutoStart(!info.openAtLogin);
+      if (res && res.info) info = res.info;
+      renderMenu();
+      showToast(res && !res.ok && res.error ? res.error : t('menu.autostart'));
+    });
+    document.getElementById('dm-toggle-shortcut')?.addEventListener('click', async () => {
+      const res = await api.toggleShortcut(!(info.shortcutEnabled !== false));
+      if (res && res.info) info = res.info;
+      renderMenu();
+      if (res && res.info?.shortcutEnabled && res.info?.shortcutRegistered === false) {
+        showToast(`${info.globalShortcut || 'Alt+Shift+P'}${t('menu.shortcutOccupied')}`);
+      } else {
+        showToast(t('menu.shortcut'));
+      }
+    });
+    document.getElementById('dm-open-browser')?.addEventListener('click', () => {
+      api.openExternal(localUrl);
+      closeMenu();
+    });
     for (const el of popover.querySelectorAll('[data-dm-copy]')) {
       el.addEventListener('click', async () => {
         const url = el.dataset.dmCopy;
         await api.copyText(url);
-        showToast(`已复制: ${url}`);
+        showToast(`${t('menu.lan.copy')}: ${url}`);
         closeMenu();
       });
     }
     for (const el of popover.querySelectorAll('[data-dm-path]')) {
       el.addEventListener('click', async () => {
         const res = await api.openPath(el.dataset.dmPath);
-        if (res && !res.ok) showToast(`打开失败: ${res.error}`);
+        if (res && !res.ok) showToast(String(res.error || 'Error'));
         closeMenu();
       });
     }
@@ -1151,11 +1273,13 @@ function initDesktopMenu() {
     popover.classList.remove('hidden');
     btn.setAttribute('aria-expanded', 'true');
     renderMenu();
-    try {
-      info = await api.getInfo();
-      if (open) renderMenu();
-    } catch {
-      popover.innerHTML = '<div class="dm-empty">无法读取桌面端状态</div>';
+    if (isDesktop) {
+      try {
+        info = await api.getInfo();
+        if (open) renderMenu();
+      } catch {
+        popover.innerHTML = `<div class="dm-empty">${escapeHtml(t('menu.loading'))}</div>`;
+      }
     }
   });
 
@@ -1173,7 +1297,8 @@ function initDesktopMenu() {
 
 async function bootstrap() {
   initTheme();
-  initDesktopMenu();
+  initLanguageToggle();
+  initAppMenu();
   initEngineQuickSwitcher();
   initSettingsModal();
   updateEnginePill();
@@ -1182,7 +1307,6 @@ async function bootstrap() {
     btn.addEventListener('click', () => switchView(btn.dataset.view));
   }
 
-  // Global keyboard ergonomics: Ctrl+1..4 switches views, Ctrl+K focuses primary input/search
   document.addEventListener('keydown', (e) => {
     if (!(e.ctrlKey || e.metaKey) || e.altKey || e.shiftKey) return;
     const key = String(e.key || '').toLowerCase();
@@ -1222,15 +1346,27 @@ async function bootstrap() {
   }
 
   try {
-    const res = await fetch('/api/knowledge');
-    if (!res.ok) throw new Error(`HTTP ${res.status}`);
-    const data = await res.json();
+    const [kbRes, healthRes, presetsRes] = await Promise.all([
+      fetch('/api/knowledge'),
+      fetch('/api/health').catch(() => null),
+      fetch('/api/presets').catch(() => null),
+    ]);
+    if (!kbRes.ok) throw new Error(`HTTP ${kbRes.status}`);
+    const data = await kbRes.json();
     state.kb = data;
+    if (healthRes && healthRes.ok) {
+      const h = await healthRes.json().catch(() => null);
+      if (h?.version) state.version = h.version;
+    }
+    if (presetsRes && presetsRes.ok) {
+      const pr = await presetsRes.json().catch(() => null);
+      if (pr?.ok && Array.isArray(pr.presets)) state.presets = pr.presets;
+    }
     document.getElementById('nav-patterns-count').textContent = String(data.patterns.length);
     document.getElementById('nav-vocab-count').textContent = String(data.vocabulary.length);
     positionNavGlider(false);
   } catch (err) {
-    document.getElementById('view-workbench').innerHTML = `<div class="error-box">无法加载本地知识库: ${escapeHtml(err.message)}。请确认本地服务正常启动。</div>`;
+    document.getElementById('view-workbench').innerHTML = `<div class="error-box">${escapeHtml(err.message)}</div>`;
     return;
   }
 

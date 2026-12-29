@@ -8,12 +8,43 @@ import { loadKnowledge, loadUserKnowledge, mutateUserKnowledge, resolveKbPaths }
 import { lintAntiSlop, autoCleanSlop } from './engine/anti-slop-linter.mjs';
 import { transformOffline } from './engine/offline-engine.mjs';
 import { transformWithLLM, transformWithLLMStream, testLLMConnection, listLLMModels } from './engine/llm-engine.mjs';
+import { checkLatestRelease, REPO_URL, RELEASES_URL, ISSUES_URL, DEMO_URL } from './engine/update-checker.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const PUBLIC_DIR = path.join(__dirname, 'public');
+const DEFAULT_PRESETS_DIR = path.resolve(__dirname, '../docs/presets');
 const MAX_BODY_BYTES = 1024 * 1024;
 const HOST = process.env.HOST || '0.0.0.0';
 const BASE_PORT = Number(process.env.PORT || 3456);
+const APP_VERSION = (() => {
+  try {
+    const pkg = JSON.parse(fs.readFileSync(path.join(__dirname, 'package.json'), 'utf8'));
+    return String(pkg.version || '1.0.0');
+  } catch {
+    return '1.0.0';
+  }
+})();
+
+export function resolvePresetsDir() {
+  return process.env.POTETO_PRESETS_DIR ? path.resolve(process.env.POTETO_PRESETS_DIR) : DEFAULT_PRESETS_DIR;
+}
+
+export function loadPresetPacks() {
+  const dir = resolvePresetsDir();
+  if (!fs.existsSync(dir)) return [];
+  const packs = [];
+  for (const file of fs.readdirSync(dir).filter((f) => f.endsWith('.json')).sort()) {
+    try {
+      const parsed = JSON.parse(fs.readFileSync(path.join(dir, file), 'utf8'));
+      if (parsed && parsed.schema === 'poteto_kb_preset_v1' && parsed.customKb) {
+        packs.push({ ...parsed, file });
+      }
+    } catch {
+      // Skip malformed preset JSON
+    }
+  }
+  return packs;
+}
 
 function isLoopbackRequest(req) {
   const addr = String(req?.socket?.remoteAddress || '');
@@ -132,13 +163,33 @@ export function createAppServer({
         const port = req.socket?.localPort || BASE_PORT;
         sendJson(res, 200, {
           ok: true,
-          version: '1.0.0',
+          version: APP_VERSION,
           instanceId,
           bindHost: getBindHost(),
           lanUrls: getLanUrls(port),
           clientAccess,
+          links: {
+            repoUrl: REPO_URL,
+            releasesUrl: RELEASES_URL,
+            issuesUrl: ISSUES_URL,
+            demoUrl: DEMO_URL,
+          },
           knowledgeStats: kb.stats,
         });
+        return;
+      }
+
+      if (req.method === 'GET' && pathname === '/api/presets') {
+        sendJson(res, 200, {
+          ok: true,
+          presets: loadPresetPacks(),
+        });
+        return;
+      }
+
+      if (req.method === 'GET' && pathname === '/api/check-update') {
+        const result = await checkLatestRelease(APP_VERSION);
+        sendJson(res, 200, result);
         return;
       }
 

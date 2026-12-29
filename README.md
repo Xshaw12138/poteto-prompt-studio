@@ -11,10 +11,13 @@ Turn rough, vague, or timid prompts into sharper, deeper, verifiable, slop-free 
 
 [![License](https://img.shields.io/github/license/Xshaw12138/poteto-prompt-studio)](LICENSE)
 [![Release](https://img.shields.io/github/v/release/Xshaw12138/poteto-prompt-studio)](https://github.com/Xshaw12138/poteto-prompt-studio/releases/latest)
+[![Live Demo](https://img.shields.io/badge/Live%20Demo-GitHub%20Pages-c85221)](https://xshaw12138.github.io/poteto-prompt-studio/)
 [![CI](https://github.com/Xshaw12138/poteto-prompt-studio/actions/workflows/ci.yml/badge.svg)](https://github.com/Xshaw12138/poteto-prompt-studio/actions/workflows/ci.yml)
 [![Node](https://img.shields.io/badge/node-%3E%3D20-339933?logo=node.js&logoColor=white)](https://nodejs.org/)
-[![Platform](https://img.shields.io/badge/platform-Windows%20%7C%20Web-0078D6)](https://github.com/Xshaw12138/poteto-prompt-studio/releases/latest)
+[![Platform](https://img.shields.io/badge/platform-Windows%20%7C%20macOS%20%7C%20Linux%20%7C%20Web-0078D6)](https://github.com/Xshaw12138/poteto-prompt-studio/releases/latest)
 [![Stars](https://img.shields.io/github/stars/Xshaw12138/poteto-prompt-studio?style=social)](https://github.com/Xshaw12138/poteto-prompt-studio)
+
+> **[Try the Online Live Demo →](https://xshaw12138.github.io/poteto-prompt-studio/)** (runs 100% in your browser with the offline rule engine, no install or API key needed)
 
 ## Screenshots
 
@@ -64,9 +67,11 @@ Poteto Prompt Studio is a local-first prompt engineering workbench (Windows desk
 - **Optional LLM Deep Rewrite:** Connects to OpenAI-compatible endpoints (DeepSeek, OpenAI, OpenRouter, local Ollama, relay gateways), Anthropic Claude, and Google Gemini. Supports true SSE streaming, visible reasoning output, token and latency metrics, multiple named profiles, quick profile switching, a rerun comparison popover, context window / max output / reasoning effort controls, gateway fallbacks, and model discovery.
 - **Explainable Diagnostics:** Shows detected symptom badges, applied operators, 5-dimension before/after scores (Intent, Depth, Verification, Anti-Slop, Autonomy Balance), line-level diff comparison, and an optional single product-tradeoff question.
 - **Built-In Anti-Slop Linter & History:** Detects AI-slop phrasing in English and Chinese with inline highlights, provides one-click automated cleanup, and records local transformation history.
-- **Custom Knowledge Base & Safe LAN Sharing:** Add custom terms, prompt patterns, and banned words that auto-match in offline mode. One-click LAN sharing defaults to read-only knowledge-base edits for remote clients so shared setups stay safe.
+- **Custom Knowledge Base, Preset Packs & Safe LAN Sharing:** Add custom terms, prompt patterns, and banned words that auto-match in offline mode. Import 3 curated starter preset packs (`docs/presets/`: Frontend UI, Backend Perf, Technical Writing) with one click. One-click LAN sharing defaults to read-only knowledge-base edits for remote clients.
 - **Privacy-First Backup:** API keys stay only in local browser/app `localStorage`. The local Node.js server relays API calls solely to bypass browser CORS and never writes keys to disk. Full workspace JSON snapshot export/import automatically redacts API keys.
-- **Windows Desktop App & Polished UX:** Single-file portable `.exe` with an integrated custom title bar, system tray menu with LAN address copy, global hotkey `Alt+Shift+P`, clipboard prompt detection banner, optional silent autostart, light and dark glassmorphism themes, sliding tab navigation, WCAG AA contrast, and keyboard shortcuts (`Ctrl+Enter`, `Ctrl+1` to `Ctrl+4`).
+- **Bilingual UI (ZH / EN) & Live Browser Demo:** Switch between Simplified Chinese and English inside the app in one click (no reload), or try the offline engine immediately on GitHub Pages with zero installation.
+- **CLI & Zero-Dependency MCP Server:** Run `poteto-prompt upgrade`, `lint`, or `serve` from the terminal, or attach `poteto-prompt mcp` directly to Cursor, Claude Code, or Antigravity as a stdio MCP tool server.
+- **Desktop App, Manual Update Check & Polished UX:** Portable single-file `.exe` (plus automated CI builds for Windows, macOS, and Linux on `v*` tags), integrated custom title bar, system tray with LAN address copy, global hotkey `Alt+Shift+P`, clipboard quick-capture banner, optional silent autostart, manual in-app **Check for updates** and GitHub menu links, light/dark glassmorphism themes, sliding tab navigation, WCAG AA contrast, and keyboard shortcuts (`Ctrl+Enter`, `Ctrl+1` to `Ctrl+4`).
 
 ## Real Before / After Example
 
@@ -199,14 +204,45 @@ poteto-prompt-studio/
 └── SECURITY.md
 ```
 
+## CLI & MCP Server Mode
+
+`app/` includes a zero-dependency CLI (`app/cli.mjs`) and stdio JSON-RPC MCP server (`app/mcp-server.mjs`).
+
+```bash
+# Upgrade a prompt from arguments or piped stdin
+node app/cli.mjs upgrade --lang en "Make this export endpoint a bit faster"
+echo "Fix this slow query with minimal changes" | node app/cli.mjs upgrade --json
+
+# Lint or auto-clean AI-slop text (exit 1 on errors in CI with --fail-on-error)
+node app/cli.mjs lint --clean "Great question! Let us delve into this crucial tool."
+node app/cli.mjs lint --fail-on-error "We must leverage synergy — amazing!"
+
+# Start the local web server
+node app/cli.mjs serve --port 3456 --lan-readonly
+```
+
+Add Poteto Prompt Studio as an MCP server in Cursor, Claude Code, or Antigravity (tools: `upgrade_prompt`, `diagnose_prompt`, `lint_anti_slop`, `search_knowledge_base`):
+
+```json
+{
+  "mcpServers": {
+    "poteto-prompt-studio": {
+      "command": "node",
+      "args": ["/path/to/poteto-prompt-studio/app/cli.mjs", "mcp"]
+    }
+  }
+}
+```
+
 ### Running Tests
 
 ```bash
 cd app
 npm test
+npm run audit:css
 ```
 
-Runs 34 automated tests covering the offline rule engine, anti-slop linter, LLM response/streaming adapters, and HTTP server endpoints.
+Runs 40 automated tests covering the offline rule engine, anti-slop linter, LLM response/streaming adapters, HTTP server endpoints, update checker, starter preset packs, CLI, MCP stdio server, and static GitHub Pages builder, plus a strict CSS token & inline-style audit.
 
 <a id="sponsor"></a>
 ## Sponsor

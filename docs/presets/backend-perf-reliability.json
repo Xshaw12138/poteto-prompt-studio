@@ -1,0 +1,90 @@
+{
+  "schema": "poteto_kb_preset_v1",
+  "id": "backend-perf-reliability",
+  "name_zh": "后端性能与可靠性排障包",
+  "name_en": "Backend Perf & Reliability",
+  "description_zh": "6 个系统工程核心术语、2 个基线/并发排障模式与 10 条后端套话禁词，杜绝打补丁和拍脑袋优化。",
+  "description_en": "6 core systems terms, 2 profiling and concurrency patterns, and 10 backend slop phrases to prevent guesswork and bandaid fixes.",
+  "customKb": {
+    "terms": [
+      {
+        "id": "preset-be-tail-latency",
+        "term": "tail latency (p99)",
+        "zh": "尾延迟 (p99)",
+        "domain": "testing_perf",
+        "definition": "The 99th-percentile response time observed by the slowest 1% of requests under real concurrency.",
+        "prompt_effect": "Replaces misleading averages with realistic user-facing latency targets.",
+        "usage_example": "Measure tail latency (p99) across 5 runs before and after changing the query plan."
+      },
+      {
+        "id": "preset-be-backpressure",
+        "term": "backpressure",
+        "zh": "背压控制",
+        "domain": "systems_formal",
+        "definition": "A mechanism allowing slow consumers to throttle fast producers instead of exhausting memory or queues.",
+        "prompt_effect": "Prevents unbounded buffering and OOM crashes during traffic spikes.",
+        "usage_example": "Add explicit backpressure between the SSE reader and upstream stream rather than buffering the entire payload."
+      },
+      {
+        "id": "preset-be-idempotency-key",
+        "term": "idempotency key",
+        "zh": "幂等键",
+        "domain": "systems_formal",
+        "definition": "A client-supplied unique token ensuring retried write requests execute at most once.",
+        "prompt_effect": "Eliminates duplicate charges or records across network retries and failovers.",
+        "usage_example": "Enforce a unique idempotency key constraint in the database transaction, not just an in-memory cache."
+      },
+      {
+        "id": "preset-be-lock-striping",
+        "term": "lock striping",
+        "zh": "分段锁",
+        "domain": "systems_formal",
+        "definition": "Partitioning a coarse global lock into independent shard locks to cut contention under concurrency.",
+        "prompt_effect": "Targets measured lock wait time without introducing complex lock-free bugs.",
+        "usage_example": "Only consider lock striping after profiling proves the single mutex dominates p99 wait time."
+      },
+      {
+        "id": "preset-be-zero-copy",
+        "term": "zero-copy streaming",
+        "zh": "零拷贝流式转发",
+        "domain": "testing_perf",
+        "definition": "Forward bytes or chunks directly between sockets/files without intermediate full-buffer copies.",
+        "prompt_effect": "Cuts peak RSS and GC pause time on large uploads, exports, and proxy paths.",
+        "usage_example": "Switch the CSV export endpoint to zero-copy streaming and track peak RSS alongside throughput."
+      },
+      {
+        "id": "preset-be-thundering-herd",
+        "term": "thundering herd",
+        "zh": "惊群效应",
+        "domain": "systems_formal",
+        "definition": "Many waiting clients or workers waking and retrying simultaneously after a cache expiry or restart.",
+        "prompt_effect": "Encourages request coalescing, jittered backoff, and graceful degradation.",
+        "usage_example": "Verify cache expiry under concurrent load to rule out a thundering herd against the primary DB."
+      }
+    ],
+    "patterns": [
+      {
+        "id": "PB1",
+        "title": "p99 尾延迟剖析与硬护栏优化",
+        "category": "delusional_perf",
+        "raw_prompt_example": "这个接口有点慢，帮我优化一下数据库查询。",
+        "pro_prompt_zh": "目标：在不改变对外 API 契约与现有只读测试的前提下，将主路径 p99 尾延迟降低至少 50%，或用数据证明当前真实物理上限。\n\n执行步骤：\n1. 先使用仓库真实压测/基准命令采 5 轮基线，记录 p50/p95/p99 与峰值内存。\n2. 用火焰图或慢查询计划定位真正的 limiter，列出 3 个假设并逐一实测排除。\n3. 每次只改一个瓶颈并复跑同等负载；禁止跳过测试、禁止缓存掩盖写路径不一致。\n4. 输出前后原始命令、中位数对照表与未覆盖风险。",
+        "pro_prompt_en": "Goal: Cut primary-path p99 tail latency by at least 50% (or prove the real physical ceiling with data) while keeping the public API contract and existing read-only tests intact.\n\nSteps:\n1. Capture a 5-run baseline using the repo's real benchmark command (record p50/p95/p99 and peak RSS).\n2. Profile or inspect EXPLAIN plans to find the actual limiter; form 3 hypotheses and test each.\n3. Change one bottleneck at a time and rerun the same load. Do not skip tests or hide write inconsistencies behind stale caches.\n4. Report raw commands, median before/after table, and remaining gaps.",
+        "operators_applied": ["delusional-100x", "empirical-proof"],
+        "guardrails": ["现有测试只读", "对外契约不变", "必须附 5 轮基线与 p99 数据"]
+      },
+      {
+        "id": "PB2",
+        "title": "并发重复写入与幂等性根因修复",
+        "category": "bug_diagnosis",
+        "raw_prompt_example": "线上偶尔重复下单，你帮我加个内存锁和 try-catch 跳过报错。",
+        "pro_prompt_zh": "不要加内存锁或吞掉异常的临时补丁。先把「加锁就能解决」当作未验证假设，回到数据库事务边界、重试链与消息投递语义寻找根因。\n\n要求：\n1. 画出可能交错执行的时序（含超时重试与多实例并发）。\n2. 列出必须始终成立的不变量（例如：同一 idempotency key 最多产生一条业务记录）。\n3. 编写能稳定复现重复写入的并发测试，再将约束下沉到结构层（唯一索引/状态机 CAS）。\n4. 给出回归测试通过日志与上线回滚预案。",
+        "pro_prompt_en": "Do not add an in-memory mutex or swallow errors with try/catch. Treat that guess as unverified and trace the root cause across transaction boundaries, retry chains, and delivery semantics.\n\nRequirements:\n1. Diagram the interleaving sequence (including timeout retries and multi-instance concurrency).\n2. State invariants that must always hold (e.g. at most one record per idempotency key).\n3. Write a concurrency test that reproduces the duplicate write first, then enforce the constraint structurally (unique index / state-machine CAS).\n4. Provide passing regression logs and a rollback note.",
+        "operators_applied": ["root-cause-over-bandaid", "environment-hardening"],
+        "guardrails": ["禁止吞报错/临时内存锁", "先写稳定复现测试再修"]
+      }
+    ],
+    "bannedZh": ["全方位保障高可用", "显著提升系统稳定性", "毫秒级极致响应", "零故障架构", "完美解决并发问题"],
+    "bannedEn": ["blazingly fast scale", "bulletproof architecture", "infinitely scalable", "enterprise-grade resilience", "effortlessly handles spikes"]
+  }
+}

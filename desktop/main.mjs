@@ -15,6 +15,7 @@ function resolveKnowledgePaths() {
     return {
       kbDir: externalKb,
       manifestPath: fs.existsSync(externalManifest) ? externalManifest : '',
+      presetsDir: app.isPackaged ? path.join(process.resourcesPath, 'presets') : path.resolve(__dirname, '../docs/presets'),
     };
   }
 
@@ -22,12 +23,14 @@ function resolveKnowledgePaths() {
     return {
       kbDir: path.join(process.resourcesPath, 'knowledge-base', 'structured'),
       manifestPath: path.join(process.resourcesPath, 'sources', 'manifest.json'),
+      presetsDir: path.join(process.resourcesPath, 'presets'),
     };
   }
 
   return {
     kbDir: path.resolve(__dirname, '../knowledge-base/structured'),
     manifestPath: path.resolve(__dirname, '../sources/manifest.json'),
+    presetsDir: path.resolve(__dirname, '../docs/presets'),
   };
 }
 
@@ -35,8 +38,10 @@ function resolveKnowledgePaths() {
 const kbPaths = resolveKnowledgePaths();
 process.env.POTETO_KB_DIR = kbPaths.kbDir;
 if (kbPaths.manifestPath) process.env.POTETO_MANIFEST_PATH = kbPaths.manifestPath;
+if (kbPaths.presetsDir) process.env.POTETO_PRESETS_DIR = kbPaths.presetsDir;
 
 const { createAppServer, listenWithFallback, getLanUrls } = await import('./app-bundle/server.mjs');
+const { checkLatestRelease, REPO_URL, RELEASES_URL } = await import('./app-bundle/engine/update-checker.mjs');
 
 const gotLock = app.requestSingleInstanceLock();
 if (!gotLock) {
@@ -272,6 +277,45 @@ function buildTrayMenu() {
     {
       label: '在默认浏览器打开',
       click: () => shell.openExternal(`http://127.0.0.1:${boundPort}`),
+    },
+    {
+      label: '检查更新 / Check Updates',
+      click: async () => {
+        const res = await checkLatestRelease(app.getVersion());
+        if (!res.ok) {
+          dialog.showMessageBox({
+            type: 'warning',
+            title: '检查更新',
+            message: `暂时无法连接 GitHub Releases：${res.error || '未知错误'}`,
+            buttons: ['确定', '打开 Releases 页面'],
+          }).then((r) => {
+            if (r.response === 1) shell.openExternal(RELEASES_URL);
+          });
+          return;
+        }
+        if (res.hasUpdate) {
+          dialog.showMessageBox({
+            type: 'info',
+            title: '发现新版本',
+            message: `发现新版本 v${res.latestVersion}（当前 v${res.currentVersion}）`,
+            buttons: ['前往下载', '稍后再说'],
+            defaultId: 0,
+          }).then((r) => {
+            if (r.response === 0) shell.openExternal(res.releaseUrl || RELEASES_URL);
+          });
+        } else {
+          dialog.showMessageBox({
+            type: 'info',
+            title: '检查更新',
+            message: `当前已是最新版本 (v${res.currentVersion})。`,
+            buttons: ['确定'],
+          });
+        }
+      },
+    },
+    {
+      label: 'GitHub 开源主页',
+      click: () => shell.openExternal(REPO_URL),
     },
     { type: 'separator' },
     {

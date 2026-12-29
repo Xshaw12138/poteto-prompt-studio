@@ -1,0 +1,90 @@
+{
+  "schema": "poteto_kb_preset_v1",
+  "id": "frontend-ui-design",
+  "name_zh": "前端 UI 与交互质感包",
+  "name_en": "Frontend UI & Interaction Craft",
+  "description_zh": "6 个界面精度术语、2 个可验证设计模式与 10 条前端空话禁词，告别「高级感/丝滑」等模糊表述。",
+  "description_en": "6 precision UI terms, 2 verifiable design patterns, and 10 frontend slop phrases to replace vague words like 'modern' or 'clean'.",
+  "customKb": {
+    "terms": [
+      {
+        "id": "preset-fe-optical-alignment",
+        "term": "optical alignment",
+        "zh": "视觉对齐",
+        "domain": "ux_frontend",
+        "definition": "Align icons, badges, and text by perceived visual weight rather than raw bounding-box math.",
+        "prompt_effect": "Replaces vague 'looks slightly off' with concrete visual-balance criteria.",
+        "usage_example": "Use optical alignment on the play icon inside the circular button and verify at 1x and 2x scale."
+      },
+      {
+        "id": "preset-fe-spring-physics",
+        "term": "spring physics",
+        "zh": "弹簧物理曲线",
+        "domain": "game_feel_interaction",
+        "definition": "Motion curves parameterized by stiffness and damping that preserve velocity when interrupted.",
+        "prompt_effect": "Avoids sluggish fixed easing and specifies interruptible transitions.",
+        "usage_example": "Replace the linear tab slide with spring physics (under-damped, zero bounce overshoot on reduced motion)."
+      },
+      {
+        "id": "preset-fe-progressive-disclosure",
+        "term": "progressive disclosure",
+        "zh": "渐进式披露",
+        "domain": "ux_frontend",
+        "definition": "Show only primary controls up front and reveal secondary options on demand inside disclosures or popovers.",
+        "prompt_effect": "Prevents cluttered dashboards without hiding critical actions.",
+        "usage_example": "Apply progressive disclosure by moving advanced operator checkboxes into a collapsed disclosure with a live summary."
+      },
+      {
+        "id": "preset-fe-skeleton-fidelity",
+        "term": "skeleton fidelity",
+        "zh": "骨架屏保真度",
+        "domain": "ux_frontend",
+        "definition": "Match loading placeholders closely to final geometry so content arrives with near-zero cumulative layout shift (CLS).",
+        "prompt_effect": "Turns 'loading feels jumpy' into measurable CLS <= 0.05 targets.",
+        "usage_example": "Increase skeleton fidelity on the result card and confirm CLS stays below 0.05 in Chromium trace."
+      },
+      {
+        "id": "preset-fe-focus-visible",
+        "term": "focus-visible hygiene",
+        "zh": "键盘焦点可见性",
+        "domain": "ux_frontend",
+        "definition": "Keep clear high-contrast focus rings for keyboard navigation while suppressing noisy outlines on mouse click.",
+        "prompt_effect": "Catches accessibility regressions during visual restyling.",
+        "usage_example": "Maintain focus-visible hygiene across all icon buttons, tabs, and modal inputs with >= 3:1 ring contrast."
+      },
+      {
+        "id": "preset-fe-compositor-budget",
+        "term": "compositor budget",
+        "zh": "合成层预算",
+        "domain": "testing_perf",
+        "definition": "Limit expensive backdrop-filter blurs, large shadows, and non-composited animations to stay within frame time.",
+        "prompt_effect": "Balances glass aesthetics against real 60fps scrolling and switching.",
+        "usage_example": "Respect the compositor budget: keep backdrop-filter rules <= 6 and animate only transform and opacity."
+      }
+    ],
+    "patterns": [
+      {
+        "id": "PF1",
+        "title": "玻璃拟态与对比度双主题审计",
+        "category": "design_exploration",
+        "raw_prompt_example": "把界面改成好看的毛玻璃风格，暗色模式也高级一点。",
+        "pro_prompt_zh": "设计目标：在现有布局上落地克制的毛玻璃质感（亮色与暗色双主题），不降低可读性也不拖慢帧率。\n\n硬约束：\n1. 所有颜色、间距、圆角、阴影、z-index 与 blur 全部收敛到 CSS custom properties（`:root` 与 `[data-theme=\"dark\"]`），禁止硬编码色值或行内 style。\n2. 严控合成层预算：backdrop-filter 仅用于顶栏、弹窗、主面板等不超过 6 处关键层。\n3. 文字与按钮对比度必须通过 WCAG 2.1 AA（正文 >= 4.5:1，大字/边框焦点 >= 3:1）。\n\n实证交付：提供双主题截图、静态 token 审计结果，以及无控制台报错的键盘 Tab 焦点走查记录。",
+        "pro_prompt_en": "Goal: Apply restrained glassmorphism in both light and dark themes without hurting readability or frame rate.\n\nHard constraints:\n1. Put all colors, spacing, radii, shadows, z-index, and blur values in CSS custom properties (`:root` and `[data-theme=\"dark\"]`). Zero hardcoded colors or inline styles.\n2. Respect the compositor budget: keep `backdrop-filter` to <= 6 key surfaces.\n3. Every text/button contrast pair must pass WCAG 2.1 AA (>= 4.5:1 body text, >= 3:1 large text and focus rings).\n\nEmpirical proof: Attach light and dark screenshots, static token audit output, and keyboard focus-visible trace with zero console errors.",
+        "operators_applied": ["reframe-vocabulary", "empirical-proof"],
+        "guardrails": ["禁止硬编码色值与行内 style", "backdrop-filter <= 6 处", "WCAG 2.1 AA 对比度达标"]
+      },
+      {
+        "id": "PF2",
+        "title": "交互状态机与边界态补齐",
+        "category": "intent_alignment",
+        "raw_prompt_example": "帮我把这个列表弹窗做得顺手一些，体验别太生硬。",
+        "pro_prompt_zh": "先不要改样式。用状态表列出该交互组件的全部状态：默认、悬停、键盘聚焦、加载中、空状态、错误态、禁用态、已完成反馈态。\n\n对每个状态写清：触发条件、可见反馈、Escape/Enter/方向键行为，以及 `prefers-reduced-motion: reduce` 下的降级表现。先补齐缺失的状态转换和竞态取消逻辑，再用 `transform`/`opacity` 做克制过渡，最后截图核对每个关键态。",
+        "pro_prompt_en": "Do not tweak styling yet. List every UI state for this component in a table: idle, hover, focus-visible, loading, empty, error, disabled, and confirmation feedback.\n\nFor each state, define trigger, visible feedback, Escape/Enter/arrow-key behavior, and `prefers-reduced-motion: reduce` fallback. Implement missing state transitions and request cancellation first, then add subtle `transform`/`opacity` motion, and verify each key state with screenshots.",
+        "operators_applied": ["deepcoding-frontload", "empirical-proof"],
+        "guardrails": ["先列全状态表再写动画", "支持 reduced-motion 降级"]
+      }
+    ],
+    "bannedZh": ["高端大气上档次", "满满的科技感", "丝滑到飞起", "视觉盛宴", "极致美观"],
+    "bannedEn": ["pixel-perfect synergy", "jaw-dropping UI", "sleek modern look", "delightful seamless experience", "cutting-edge aesthetic"]
+  }
+}

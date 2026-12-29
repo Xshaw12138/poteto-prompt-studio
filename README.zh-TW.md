@@ -11,10 +11,13 @@
 
 [![License](https://img.shields.io/github/license/Xshaw12138/poteto-prompt-studio)](LICENSE)
 [![Release](https://img.shields.io/github/v/release/Xshaw12138/poteto-prompt-studio)](https://github.com/Xshaw12138/poteto-prompt-studio/releases/latest)
+[![Live Demo](https://img.shields.io/badge/Live%20Demo-GitHub%20Pages-c85221)](https://xshaw12138.github.io/poteto-prompt-studio/)
 [![CI](https://github.com/Xshaw12138/poteto-prompt-studio/actions/workflows/ci.yml/badge.svg)](https://github.com/Xshaw12138/poteto-prompt-studio/actions/workflows/ci.yml)
 [![Node](https://img.shields.io/badge/node-%3E%3D20-339933?logo=node.js&logoColor=white)](https://nodejs.org/)
-[![Platform](https://img.shields.io/badge/platform-Windows%20%7C%20Web-0078D6)](https://github.com/Xshaw12138/poteto-prompt-studio/releases/latest)
+[![Platform](https://img.shields.io/badge/platform-Windows%20%7C%20macOS%20%7C%20Linux%20%7C%20Web-0078D6)](https://github.com/Xshaw12138/poteto-prompt-studio/releases/latest)
 [![Stars](https://img.shields.io/github/stars/Xshaw12138/poteto-prompt-studio?style=social)](https://github.com/Xshaw12138/poteto-prompt-studio)
+
+> **[開啟線上體驗版（Live Demo）→](https://xshaw12138.github.io/poteto-prompt-studio/)**（純瀏覽器離線執行，無需下載安裝或 API Key）
 
 ## 介面預覽
 
@@ -64,9 +67,11 @@ Poteto Prompt Studio 是一款本機優先的提示詞工程工作台，同時�
 - **可選 LLM 深度改寫：** 支援 OpenAI 相容介面（DeepSeek、OpenAI、OpenRouter、本機 Ollama 與中轉閘道）、Anthropic Claude 及 Google Gemini。支援真 SSE 串流輸出、推理過程檢視、token 與延遲統計、多設定檔管理、頂欄快速切換、結果卡一鍵重跑對比、上下文視窗 / 最大輸出 / 推理強度設定、閘道回退與模型清單探索。
 - **可解釋的診斷結果：** 顯示症狀標籤、套用算子、5 維前後評分（意圖、深度、驗證、去 AI 味、自治平衡）、逐行 Diff 比較，以及可選的 1 個關鍵產品取捨反問。
 - **內建去 AI 味質檢與歷史紀錄：** 中英文 AI 味套話醒目標記與一鍵自動清理，於本機保存轉換歷史方便回溯複用。
-- **自訂知識庫與安全區網共享：** 可新增自訂術語、範本與禁詞（離線自動比對）。區網共享預設對遠端連線啟用知識庫唯讀保護，避免誤改主機資料。
-- **隱私優先的快照備份：** API Key 僅存於本機瀏覽器或桌面端的 `localStorage`，本機伺服器僅負責轉發以繞過 CORS，不記錄也不寫入磁碟。匯出全量 JSON 工作區快照時會自動遮蔽 API Key。
-- **Windows 桌面版與流暢體驗：** 單檔綠色可攜 `.exe`，具備一體化自繪標題列、系統匣與區網網址一鍵複製、全域快捷鍵 `Alt+Shift+P`、剪貼簿提示橫幅、可選靜默開機自啟、亮/暗毛玻璃主題、滑動切換導覽、WCAG AA 對比度驗證及鍵盤快捷鍵（`Ctrl+Enter`、`Ctrl+1` 至 `Ctrl+4`）。
+- **自訂知識庫、擴充包與安全區網共享：** 可新增自訂術語、範本與禁詞（離線自動比對），並內建 3 套精選擴充包（`docs/presets/`：前端 UI、後端效能、技術寫作去味）一鍵匯入。區網共享預設啟用知識庫唯讀保護。
+- **隱私優先的快照備份：** API Key 僅存於本機瀏覽器或桌面端的 `localStorage`，本機伺服器僅轉發以繞過 CORS，不寫入磁碟。匯出 JSON 快照會自動遮蔽 API Key。
+- **中英雙語介面與線上體驗版：** 頂欄一鍵切換簡體中文 / English（免重整），並提供託管於 GitHub Pages 的瀏覽器離線 Live Demo。
+- **CLI 與零相依 MCP Server：** 終端機可執行 `poteto-prompt upgrade / lint / serve`，也能將 `poteto-prompt mcp` 接入 Cursor、Claude Code 或 Antigravity。
+- **桌面端、手動檢查更新與流暢體驗：** 單檔綠色可攜 `.exe`（推送 `v*` tag 自動建置 Windows / macOS / Linux 發行包），內建手動**檢查更新**與 GitHub 選單、全域快捷鍵 `Alt+Shift+P`、剪貼簿橫幅、系統匣與 WCAG AA 亮/暗毛玻璃主題。
 
 ## 真實改寫範例（離線引擎實測）
 
@@ -203,14 +208,38 @@ poteto-prompt-studio/
 └── SECURITY.md
 ```
 
+## CLI 與 MCP Server 模式
+
+`app/` 內建零相依命令列工具（`app/cli.mjs`）與 stdio JSON-RPC MCP 服務（`app/mcp-server.mjs`）：
+
+```bash
+node app/cli.mjs upgrade --lang en "Make this export endpoint a bit faster"
+node app/cli.mjs lint --clean "Great question! Let us delve into this crucial tool."
+node app/cli.mjs serve --port 3456 --lan-readonly
+```
+
+MCP 設定範例（工具：`upgrade_prompt`、`diagnose_prompt`、`lint_anti_slop`、`search_knowledge_base`）：
+
+```json
+{
+  "mcpServers": {
+    "poteto-prompt-studio": {
+      "command": "node",
+      "args": ["/path/to/poteto-prompt-studio/app/cli.mjs", "mcp"]
+    }
+  }
+}
+```
+
 ### 執行測試
 
 ```bash
 cd app
 npm test
+npm run audit:css
 ```
 
-包含 34 項自動化測試，涵蓋離線規則引擎、去 AI 味偵測、LLM 回應與串流解析，以及 HTTP 服務端點。
+包含 40 項自動化測試（離線引擎、去 AI 味、LLM 串流、HTTP API、更新檢查、擴充包、CLI、MCP 與 GitHub Pages 建置）及 CSS 令牌稽核。
 
 <a id="sponsor"></a>
 ## 贊助支持
